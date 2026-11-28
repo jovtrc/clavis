@@ -11,7 +11,7 @@
 - No network-wide options.
 - Network activation sets up every site, including sites created later. The install runs whenever a site's stored version differs from the plugin's (§3).
 
-## 2. The spec pipeline *(planned)*
+## 2. The spec pipeline *(in progress: `Path_Converter` is done)*
 
 ```
 Route_Source ─▶ Route_Filter ─▶ Document_Builder ─▶ Spec_Cache ─▶ Spec_Controller
@@ -49,7 +49,9 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 
 ### 2.3 Conversion
 
-**`Path_Converter`** turns a route regex into an OpenAPI path template and path parameters.
+**`Path_Converter`** (`includes/spec/class-path-converter.php`) turns a route regex into OpenAPI path templates and path parameters. It reads the regex character by character, so it respects escapes, character classes and nested groups. On the spike site's 901 routes, all of them convert, with no template collisions.
+
+*Problem codes:* `unnamed_group`, `alternation`, `lookaround`, `inline_flag`, `unsupported_group`, `pattern_outside_parameter`, `repeated_group`, `unbalanced`, `too_many_variants` (more than 8 paths). A problem means no paths at all, never a partial path.
 
 *Supported:*
 - Named groups `(?P<name>…)` and `(?<name>…)` → `{name}`, with nested groups.
@@ -60,7 +62,7 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 *Edge cases:*
 - **Optional segments** become two paths.
 - **Not representable** (unnamed capturing groups, alternation, lookarounds, inline flags, quantified literals): the route is reported (`x-wp-route` keeps the regex), never emitted as a broken path.
-- **Parameters whose pattern allows `/`** are marked `x-wp-allow-slash`. Core has them in templates, plugins, themes, global styles, font collections, block types and icons; abilities have them too. Try it doesn't encode them.
+- **Parameters whose pattern allows `/`** are marked `x-wp-allow-slash`. They're found by matching probe values with a slash against the pattern, the way WordPress matches routes (`@^…$@i`). On the spike site that's 23 parameters: core's templates, template parts, global styles, themes, plugins, font collections, block renderer, icons and abilities, plus WooCommerce Store API slugs (`[\S]+`) and an Elementor catch-all (`.+`). Try it doesn't encode them.
 - **Two regexes with the same template** are merged under the first one's parameter names, and the collision is reported.
 
 **`Schema_Converter`** turns WordPress's JSON Schema (a draft-04 subset) into JSON Schema 2020-12:
@@ -163,7 +165,8 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Admin\Screen` | `includes/admin/class-screen.php` | Tools → API Docs (`tools.php?page=clavis`); enqueues the app from `build/admin.asset.php` |
 | `Clavis\Spec\Route_Source` *(planned)* | `includes/spec/` | §2.1 |
 | `Clavis\Spec\Route_Filter` *(planned)* | `includes/spec/` | §2.2 |
-| `Clavis\Spec\Path_Converter` *(planned)* | `includes/spec/` | §2.3 |
+| `Clavis\Spec\Path_Converter` | `includes/spec/class-path-converter.php` | Route regex → path templates and path parameters, or a problem code (§2.3) |
+| `Clavis\Spec\Unsupported_Route` | `includes/spec/class-unsupported-route.php` | Internal: carries the problem code while a regex is read |
 | `Clavis\Spec\Schema_Converter` *(planned)* | `includes/spec/` | §2.3 |
 | `Clavis\Spec\Document_Builder` *(planned)* | `includes/spec/` | §2.3 |
 | `Clavis\Spec\Spec_Cache` *(planned)* | `includes/spec/` | §2.4 |
