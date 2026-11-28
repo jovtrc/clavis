@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Clavis doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Tools → API Docs
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: clavis
+    attributes:
+      label: Clavis version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: wordpress
+    attributes:
+      label: WordPress and PHP versions
+      placeholder: WordPress 7.2, PHP 8.3
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Firefox 150 on macOS
+  - type: dropdown
+    id: site
+    attributes:
+      label: Site type
+      options:
+        - Single site
+        - Multisite
+  - type: textarea
+    id: routes
+    attributes:
+      label: Routes and plugins involved
+      description: Which route (for example /wc/v3/products) and which plugin registers it. If a route is missing or described wrong, this is what we need most.

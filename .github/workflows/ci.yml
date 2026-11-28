@@ -1,0 +1,65 @@
+# Standards, types, build, PHP tests (single site and multisite), and Plugin
+# Check on the release contents. Runs on trunk, on release branches and on pull
+# requests. Changes to docs and plugin page assets alone skip CI.
+name: CI
+
+on:
+  push:
+    branches: [ trunk, 'release/**' ]
+    paths-ignore:
+      - '**.md'
+      - '.wordpress-org/**'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - '.wordpress-org/**'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  standards:
+    name: Standards and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: composer run phpcs
+      - run: composer run phpstan
+      - run: pnpm typecheck
+      - run: pnpm lint:js
+      - run: pnpm lint:css
+
+  php:
+    name: PHP tests (${{ matrix.site }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [ single, multisite ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm wp-env:test start
+      - run: pnpm test:php
+        if: matrix.site == 'single'
+      - run: pnpm test:php:multisite
+        if: matrix.site == 'multisite'
+
+  plugin-check:
+    name: Plugin Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bin/build-zip.sh "$RUNNER_TEMP"
+      - uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: ${{ runner.temp }}/clavis
