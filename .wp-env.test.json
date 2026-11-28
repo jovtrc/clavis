@@ -1,0 +1,9 @@
+{
+	"core": null,
+	"phpVersion": "8.2",
+	"port": 8893,
+	"mappings": {
+		"wp-content/plugins/clavis": "."
+	},
+	"testsEnvironment": false
+}

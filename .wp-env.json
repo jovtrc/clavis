@@ -1,0 +1,17 @@
+{
+	"core": null,
+	"phpVersion": "8.2",
+	"port": 8892,
+	"mappings": {
+		"wp-content/plugins/clavis": "."
+	},
+	"lifecycleScripts": {
+		"afterStart": "wp-env run cli wp plugin activate clavis",
+		"afterReset": "wp-env run cli wp plugin activate clavis"
+	},
+	"testsEnvironment": false,
+	"config": {
+		"WP_DEBUG": true,
+		"SCRIPT_DEBUG": true
+	}
+}

@@ -1,0 +1,36 @@
+{
+	"name": "clavis",
+	"private": true,
+	"description": "Documentation for a WordPress site's REST API: an OpenAPI 3.1 document, a docs screen, a request runner and exports.",
+	"license": "GPL-2.0-or-later",
+	"packageManager": "pnpm@12.3.4",
+	"engines": {
+		"node": ">=24"
+	},
+	"scripts": {
+		"build": "wp-scripts build",
+		"start": "wp-scripts start",
+		"typecheck": "tsc",
+		"lint:js": "wp-scripts lint-js src",
+		"lint:css": "wp-scripts lint-style \"src/**/*.scss\" --allow-empty-input",
+		"format": "wp-scripts format src",
+		"wp-env": "wp-env",
+		"wp-env:test": "wp-env --config=.wp-env.test.json",
+		"test:php": "wp-env run cli --config=.wp-env.test.json --env-cwd=wp-content/plugins/clavis vendor/bin/phpunit",
+		"test:php:multisite": "wp-env run cli --config=.wp-env.test.json --env-cwd=wp-content/plugins/clavis env WP_MULTISITE=1 vendor/bin/phpunit"
+	},
+	"prettier": "@wordpress/prettier-config",
+	"devDependencies": {
+		"@types/react": "^18.3.31",
+		"@types/react-dom": "^18.3.7",
+		"@wordpress/element": "^10.2.0",
+		"@wordpress/env": "^12.2.0",
+		"@wordpress/i18n": "^7.2.0",
+		"@wordpress/prettier-config": "^5.2.0",
+		"@wordpress/scripts": "^37.2.0",
+		"prettier": "npm:wp-prettier@^3.9.6",
+		"react": "^18.3.1",
+		"react-dom": "^18.3.1",
+		"typescript": "~6.0.3"
+	}
+}
