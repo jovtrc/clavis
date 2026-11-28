@@ -105,15 +105,19 @@
 
 ## 5. Later, and out of scope
 
-**Next milestones:**
-- **0.2 — Public page:** an optional `/api-docs` page (off by default) with the docs in read-only mode, branding from settings (title, logo, accent color as CSS variables), the public document generated as a logged-out visitor, and no Try it.
-- **0.3 — Abilities:** abilities registered with the Abilities API documented as operations, with their input and output schemas.
-
-**Later:**
-- WP-CLI (`wp clavis export`).
-- A schema health report as JSON, for CI.
-- OpenAPI 3.2 output.
-- More inferred auth details.
+**Next milestones** (each is a GitHub milestone with its issues):
+- **0.2 — Public page:**
+  - an optional `/api-docs` page, off by default, with the docs in read-only mode and no Try it;
+  - branding from settings (title, logo, accent color as CSS variables);
+  - the public document generated as a logged-out visitor;
+  - Brazilian Portuguese.
+- **0.3 — Abilities:** abilities registered with the Abilities API, documented as operations with their input and output schemas, and tried like routes.
+- **0.4 — Developer tools:**
+  - WP-CLI export (`wp clavis export`);
+  - a schema health report as JSON, for CI;
+  - a `clavis` key in `register_rest_route()` for plugin authors;
+  - OpenAPI 3.2 output;
+  - more inferred auth details.
 
 **Out of scope** (push back if these creep in):
 - Documenting other sites.
