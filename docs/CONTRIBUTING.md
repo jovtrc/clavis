@@ -1,0 +1,58 @@
+# Contributing to Clavis
+
+Thanks for helping. Clavis documents a WordPress site's REST API, and it's free software under GPL-2.0-or-later. [PLAN.md](PLAN.md) explains what it does and why, and [ARCHITECTURE.md](ARCHITECTURE.md) how it's built.
+
+## Ways to help
+
+- **Report a bug** in a GitHub issue. Include your WordPress, PHP and browser versions, the plugins that add the routes involved, and the steps that show the problem.
+- **Fix an issue.** Comment on the issue before starting something bigger, so we can agree on the approach.
+- **Translate Clavis** on translate.wordpress.org once it's in the plugin directory. Translations don't go through pull requests.
+- **Report a security problem privately**, as [SECURITY.md](SECURITY.md) explains. Never in a public issue.
+
+New features follow the milestones. To suggest one, open an issue first. Clavis stays free: no plans, upsells, billing screens or tracking, and it sends no data anywhere.
+
+## Set up
+
+You need Node 24 with pnpm, PHP 8.2 with Composer, and Docker for [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/).
+
+```sh
+composer install        # dev tools and the pre-commit hook
+pnpm install
+pnpm build              # or `pnpm start` to rebuild as you edit
+pnpm wp-env start       # a dev site at http://localhost:8892 with Clavis active (wp-env's default admin login)
+pnpm wp-env stop        # when you're done
+```
+
+`pnpm env` is a built-in pnpm command, hence the `wp-env` script names.
+
+## Checks
+
+Run these before opening a pull request:
+
+```sh
+composer run phpcs && composer run phpstan     # composer run phpcbf fixes formatting
+pnpm typecheck && pnpm lint:js && pnpm lint:css
+pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm wp-env:test stop
+```
+
+The PHP tests run on their own wp-env site (port 8893), because WordPress's test suite wipes the database it runs on.
+
+## Code
+
+- **Native WordPress first.** Clavis uses what WordPress already has: the REST server's route data, `@wordpress/components`, DataViews, `@wordpress/api-fetch`, core settings and capabilities. It builds something new only when WordPress can't do it. Explain in the pull request why anything custom was needed.
+- **PHP** follows the WordPress coding standards, including WordPress VIP's (`phpcs.xml.dist`), and PHPStan level 6. Errors and warnings both fail. An exception is a `phpcs:ignore` on that line, with the reason.
+- **Front end** is TypeScript, built with `@wordpress/scripts`, on public WordPress APIs only: no private or `__experimental` APIs. No CSS frameworks.
+- **Style:** small functions and classes with clear names, simple over clever. Each class and method gets a short header docblock; no comments inside methods unless the logic needs one.
+- **Strings** are in English, sentence case, with the `clavis` text domain.
+- **Security:** [ARCHITECTURE.md](ARCHITECTURE.md) §5 lists the rules. Above all: private by default, Try it only in the browser, confirmation for every write, no credentials in exports.
+- **Accessibility:** everything works with a keyboard and has a name screen readers can read.
+- **Tests:** tests first for the spec pipeline and access rules; PHP tests for PHP behaviour; e2e tests for flows in the docs screen.
+- **Docs:** a change to modules, the spec pipeline, data, REST routes or security rules updates [ARCHITECTURE.md](ARCHITECTURE.md) in the same pull request.
+
+## Commits and pull requests
+
+- Branch from the current `release/X.Y.Z` branch, or from `trunk` before the first release. Keep a pull request small and about one thing.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`fix: keep query params off by default`), and `Fixes #123` closes the issue.
+- For changes people can see, add a screenshot to the pull request.
+
+By contributing, you agree that your work is released under [GPL-2.0-or-later](../LICENSE).
