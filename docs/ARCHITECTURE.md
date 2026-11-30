@@ -11,7 +11,7 @@
 - No network-wide options.
 - Network activation sets up every site, including sites created later. The install runs whenever a site's stored version differs from the plugin's (§3).
 
-## 2. The spec pipeline *(in progress: `Path_Converter` is done)*
+## 2. The spec pipeline *(in progress: `Path_Converter` and `Schema_Converter` are done)*
 
 ```
 Route_Source ─▶ Route_Filter ─▶ Document_Builder ─▶ Spec_Cache ─▶ Spec_Controller
@@ -70,29 +70,36 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 - Syntax ECMA-262 doesn't have, or that means something else there, has no result: possessive quantifiers, atomic and conditional groups, inline flags, recursion, POSIX classes, backreferences and any other letter escape.
 - Checked against PCRE with 60,000 random patterns: all valid in Unicode mode, with the same matches for ASCII text. Outside ASCII, `\w`, `\d` and `\s` differ for the `pattern` keyword: WordPress matches it with `/u`, where they cover all of Unicode, and ECMA-262's cover ASCII only (`\s` aside).
 
-**`Schema_Converter`** turns WordPress's JSON Schema (a draft-04 subset) into JSON Schema 2020-12:
+**`Schema_Converter`** (`includes/spec/class-schema-converter.php`) turns WordPress's JSON Schema (a draft-04 subset) into JSON Schema 2020-12. It walks the schema and does the keywords that hold schemas; **`Keyword_Converter`** does the others. It describes what WordPress enforces, so it follows core where core has a rule. Core's `wp_prepare_json_schema_for_client()` isn't used: it is 7.1+, stops at draft-04 and drops `readonly` and `context`.
 
 *Restructured:*
-- Property `required: true` → the parent's `required` array. Both forms are merged.
+- Property `required: true` → the parent's `required` array. When the parent already has a list, the list wins and the properties' booleans are ignored, as in `rest_validate_object_value_from_schema()`.
 - `readonly` → `readOnly`.
 - Boolean `exclusiveMinimum/Maximum` with `minimum/maximum` → numeric bounds.
-- `definitions` → `$defs`, with `$ref` rewritten.
-- Tuple `items` → `prefixItems`.
-- `type` lists are kept (`["string", "null"]`); `nullable` (an OpenAPI 3.0 keyword some plugins use) → a type list.
+- `definitions` → `$defs`. A `$ref` to the schema itself or to one of its definitions is rewritten for where the schema sits in the document (the builder passes the pointer). Any other `$ref` → `x-wp-ref`, so the document is self-contained.
+- Tuple `items` → `prefixItems`, and `additionalItems` → `items`.
+- `type` lists are kept (`["string", "null"]`), a list of one type becomes that type; `nullable` (an OpenAPI 3.0 keyword some plugins use) → a type list.
+- Schemas and maps with nothing in them are written as `{}`.
+
+*Types:* names plugins use for JSON Schema types are translated (`bool`, `int`, `float`, and `date-time`, which is a string with that format). `mixed` → no type. Any other unknown type → `x-wp-type`.
 
 *Removed:* `sanitize_callback`, `validate_callback` and `arg_options` (they leak into nested properties), and `$schema`.
 
-*Context:* `context` → `x-wp-context`. The public document keeps only `view` fields.
+*Context and links:* `context` → `x-wp-context`. The public document keeps only `view` fields. `links` (JSON Hyper-Schema, the actions the user may take) → `x-wp-links`.
 
-*Formats:*
+*Formats and patterns:*
 - `ip` → `anyOf` of `ipv4` and `ipv6`.
 - `hex-color` → a pattern.
-- WordPress-only or invalid formats (`text-field`, `textarea-field`, `currency`, `string`, `double`, `tel`) → `x-wp-format`.
-- `date-time` is documented as possibly without a timezone.
+- Formats neither JSON Schema nor OpenAPI define (`text-field`, `textarea-field`, `currency`, `string`, `tel`) → `x-wp-format`.
+- `pattern` goes through `Ecma_Pattern`; when there is no ECMA-262 pattern it's kept in `x-wp-pattern`.
 
-*Enums and defaults:* enums deduplicated strictly (no loose comparison); empty object defaults written as `{}`.
+*Enums and defaults:* enums become lists, deduplicated strictly (no loose comparison); an empty default is written as `{}` when the schema takes objects and not arrays.
 
-*Anything else:* other keywords go through an allow-list. Unknown ones are dropped and reported.
+*Anything else:* other keywords go through an allow-list that also checks the kind of value they hold. What isn't in it, or holds something else, is dropped.
+
+*Problem codes:* `unknown_keyword`, `invalid_keyword`, `unknown_type`, `type_alias`, `unresolved_ref`, each with the place in the WordPress schema.
+
+*Checked* with the spike site's 7,736 schemas and arguments: all valid JSON Schema 2020-12, converted in 100 ms.
 
 **`Document_Builder`** builds the OpenAPI document.
 
@@ -112,6 +119,7 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 - Open routes get `security: [{}]`, marked as inferred.
 
 *Document:*
+- **Dates:** `date-time` values may come without a time zone (core's `date` is in the site's); the `info` description says so.
 - **Info and servers:** `info` uses the site name (entities decoded) and Clavis's version, never WordPress's. `servers` comes from `rest_url()`.
 - **Tags:** tags per namespace. Extensions `x-wp-source`, `x-wp-route`, `x-wp-namespace`.
 
@@ -173,7 +181,8 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Spec\Path_Converter` | `includes/spec/class-path-converter.php` | Route regex → path templates and path parameters, or a problem code (§2.3) |
 | `Clavis\Spec\Ecma_Pattern` | `includes/spec/class-ecma-pattern.php` | PCRE pattern → ECMA-262 pattern valid in Unicode mode, or nothing (§2.3) |
 | `Clavis\Spec\Unsupported_Route` | `includes/spec/class-unsupported-route.php` | Internal: carries the problem code while a regex is read |
-| `Clavis\Spec\Schema_Converter` *(planned)* | `includes/spec/` | §2.3 |
+| `Clavis\Spec\Schema_Converter` | `includes/spec/class-schema-converter.php` | WordPress schema → JSON Schema 2020-12, with the problems found (§2.3) |
+| `Clavis\Spec\Keyword_Converter` | `includes/spec/class-keyword-converter.php` | The keywords that hold no schemas: types, formats, bounds, enums (§2.3) |
 | `Clavis\Spec\Document_Builder` *(planned)* | `includes/spec/` | §2.3 |
 | `Clavis\Spec\Spec_Cache` *(planned)* | `includes/spec/` | §2.4 |
 | `Clavis\Rest\Spec_Controller` *(planned)* | `includes/rest/` | `GET clavis/v1/openapi` |
