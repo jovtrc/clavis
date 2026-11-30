@@ -125,6 +125,10 @@ final class Path_Converter_Test extends WP_UnitTestCase {
 				'/acme/v1/items/?',
 				array( self::path( '/acme/v1/items' ), self::path( '/acme/v1/items/' ) ),
 			),
+			'escapes only PCRE accepts'         => array(
+				'/acme/v1/items/(?P<slug>[\w\-\_]+)',
+				array( self::path( '/acme/v1/items/{slug}', self::param( 'slug', '^[\w\-_]+$', '[\w\-\_]+' ) ) ),
+			),
 			'a pattern only PCRE understands'   => array(
 				'/acme/v1/items/(?P<id>\d++)',
 				array( self::path( '/acme/v1/items/{id}', self::param( 'id', null, '\d++' ) ) ),

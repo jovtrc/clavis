@@ -57,13 +57,18 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 - Named groups `(?P<name>…)` and `(?<name>…)` → `{name}`, with nested groups.
 - Escapes, and character classes inside and outside groups.
 - Anchors are dropped.
-- The parameter's `pattern` is the group regex anchored with `^…$`, converted to ECMA-262 when possible, otherwise kept in `x-wp-pattern`.
+- The parameter's `pattern` is the group regex anchored with `^…$`, converted to ECMA-262 by `Ecma_Pattern`; when it can't be, it's kept in `x-wp-pattern`.
 
 *Edge cases:*
 - **Optional segments** become two paths.
 - **Not representable** (unnamed capturing groups, alternation, lookarounds, inline flags, quantified literals): the route is reported (`x-wp-route` keeps the regex), never emitted as a broken path.
 - **Parameters whose pattern allows `/`** are marked `x-wp-allow-slash`. They're found by matching probe values with a slash against the pattern, the way WordPress matches routes (`@^…$@i`). On the spike site that's 23 parameters: core's templates, template parts, global styles, themes, plugins, font collections, block renderer, icons and abilities, plus WooCommerce Store API slugs (`[\S]+`) and an Elementor catch-all (`.+`). Try it doesn't encode them.
 - **Two regexes with the same template** are merged under the first one's parameter names, and the collision is reported.
+
+**`Ecma_Pattern`** (`includes/spec/class-ecma-pattern.php`) turns a PCRE pattern into an ECMA-262 one, for path parameters and for the `pattern` keyword.
+- The result is valid in Unicode mode, which JSON Schema 2020-12 recommends and validators such as Ajv use. Unicode mode rejects escapes PCRE lets through: `\_`, `\@` and `\%` lose the backslash, and a dash next to an escape class (`[\w-.]`) gets one.
+- Syntax ECMA-262 doesn't have, or that means something else there, has no result: possessive quantifiers, atomic and conditional groups, inline flags, recursion, POSIX classes, backreferences and any other letter escape.
+- Checked against PCRE with 60,000 random patterns: all valid in Unicode mode, with the same matches for ASCII text. Outside ASCII, `\w`, `\d` and `\s` differ for the `pattern` keyword: WordPress matches it with `/u`, where they cover all of Unicode, and ECMA-262's cover ASCII only (`\s` aside).
 
 **`Schema_Converter`** turns WordPress's JSON Schema (a draft-04 subset) into JSON Schema 2020-12:
 
@@ -166,6 +171,7 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Spec\Route_Source` *(planned)* | `includes/spec/` | §2.1 |
 | `Clavis\Spec\Route_Filter` *(planned)* | `includes/spec/` | §2.2 |
 | `Clavis\Spec\Path_Converter` | `includes/spec/class-path-converter.php` | Route regex → path templates and path parameters, or a problem code (§2.3) |
+| `Clavis\Spec\Ecma_Pattern` | `includes/spec/class-ecma-pattern.php` | PCRE pattern → ECMA-262 pattern valid in Unicode mode, or nothing (§2.3) |
 | `Clavis\Spec\Unsupported_Route` | `includes/spec/class-unsupported-route.php` | Internal: carries the problem code while a regex is read |
 | `Clavis\Spec\Schema_Converter` *(planned)* | `includes/spec/` | §2.3 |
 | `Clavis\Spec\Document_Builder` *(planned)* | `includes/spec/` | §2.3 |

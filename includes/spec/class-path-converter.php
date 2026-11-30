@@ -32,10 +32,11 @@ final class Path_Converter {
 	private const SLASH_PROBES = array( 'a/b', '1/2', 'a-1/b_2' );
 
 	/**
-	 * PCRE syntax ECMA-262 patterns don't have: atomic and conditional groups,
-	 * inline flags, recursion, possessive quantifiers and PCRE-only escapes.
+	 * Sets up the converter.
+	 *
+	 * @param Ecma_Pattern $ecma_pattern Converts the parameters' patterns.
 	 */
-	private const PCRE_ONLY = '/\(\?>|\(\?\(|\(\?[a-zA-Z]|\(\?R\)|\(\?\d|[*+?}]\+|\\\\[AzZhHRKpPQEG]/';
+	public function __construct( private readonly Ecma_Pattern $ecma_pattern = new Ecma_Pattern() ) {}
 
 	/**
 	 * Paths for a route regex, or the reason there are none.
@@ -342,25 +343,25 @@ final class Path_Converter {
 	private function parameter( string $name, string $wp_pattern ): array {
 		return array(
 			'name'         => $name,
-			'pattern'      => $this->ecma_pattern( $wp_pattern ),
+			'pattern'      => $this->anchored_pattern( $wp_pattern ),
 			'wp_pattern'   => $wp_pattern,
 			'allows_slash' => $this->allows_slash( $wp_pattern ),
 		);
 	}
 
 	/**
-	 * The pattern as an anchored ECMA-262 regex, or null when it uses PCRE-only syntax.
+	 * The pattern as an anchored ECMA-262 regex, or null when it can't be one.
 	 *
-	 * @param string $pattern Group pattern.
+	 * @param string $wp_pattern Group pattern, as registered.
 	 */
-	private function ecma_pattern( string $pattern ): ?string {
-		$pattern = str_replace( '(?P<', '(?<', $pattern );
+	private function anchored_pattern( string $wp_pattern ): ?string {
+		$pattern = $this->ecma_pattern->convert( $wp_pattern );
 
-		if ( preg_match( self::PCRE_ONLY, $pattern ) ) {
+		if ( null === $pattern ) {
 			return null;
 		}
 
-		return '^' . ( $this->has_top_level_alternation( $pattern ) ? '(?:' . $pattern . ')' : $pattern ) . '$';
+		return '^' . ( $this->has_top_level_alternation( $wp_pattern ) ? '(?:' . $pattern . ')' : $pattern ) . '$';
 	}
 
 	/**
