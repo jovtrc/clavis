@@ -108,7 +108,7 @@ final class Spec_Cache_Test extends WP_UnitTestCase {
 	public function test_builds_again_when_the_site_changes( callable $change ): void {
 		$cache = new Spec_Cache();
 		$cache->register();
-		add_option( 'clavis_settings', array( 'before' ), '', false );
+		add_option( 'clavis_settings', array( 'hidden_namespaces' => array( 'a/v1' ) ), '', false );
 
 		$cache->get( 'user-1', array( $this, 'build' ) );
 		$change();
@@ -124,7 +124,7 @@ final class Spec_Cache_Test extends WP_UnitTestCase {
 	 */
 	public static function changes(): array {
 		return array(
-			'the settings saved' => array( static fn () => update_option( 'clavis_settings', array( 'after' ) ) ),
+			'the settings saved' => array( static fn () => update_option( 'clavis_settings', array( 'hidden_namespaces' => array( 'b/v1' ) ) ) ),
 			'the active plugins' => array( static fn () => update_option( 'active_plugins', array( 'demo/demo.php' ) ) ),
 			'the theme'          => array( static fn () => update_option( 'stylesheet', 'demo' ) ),
 			'the locale'         => array( static fn () => add_filter( 'determine_locale', static fn () => 'pt_BR' ) ),
@@ -139,7 +139,7 @@ final class Spec_Cache_Test extends WP_UnitTestCase {
 		$cache->register();
 
 		$cache->get( 'user-1', array( $this, 'build' ) );
-		update_option( 'clavis_settings', array( 'first' ) );
+		update_option( 'clavis_settings', array( 'hidden_namespaces' => array( 'a/v1' ) ) );
 		$cache->get( 'user-1', array( $this, 'build' ) );
 
 		$this->assertSame( 2, $this->builds );

@@ -11,7 +11,7 @@
 - No network-wide options.
 - Network activation sets up every site, including sites created later. The install runs whenever a site's stored version differs from the plugin's (§3).
 
-## 2. The spec pipeline *(done; `Route_Filter` comes with hiding routes, #6, and the filters are planned)*
+## 2. The spec pipeline *(done; of the filters, only `clavis_include_route` exists yet)*
 
 ```
 Route_Source ─▶ Route_Filter ─▶ Document_Builder ─▶ Spec_Cache ─▶ Spec_Controller
@@ -54,11 +54,13 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 
 ### 2.2 Route filtering (`Route_Filter`)
 
-- Drops routes and handlers hidden from the index (already done by `get_data_for_route()`), then applies the settings:
-  - hidden namespaces;
-  - allow/deny patterns, matched case-insensitively against the OpenAPI path, where `*` crosses `/`;
-  - then the `clavis_include_route` filter.
-- The settings can't re-include a route the index hides.
+- Routes and handlers hidden from the REST index never get here: `Route_Source` doesn't collect them (§2.1). Nothing below can bring them back.
+- **The settings** (`clavis_settings`, §3) leave out:
+  - routes whose namespace is hidden (any letter case);
+  - routes with an OpenAPI path that matches a denied pattern;
+  - when there are allowed patterns, routes with no path matching one.
+- **Patterns** match the OpenAPI path without its leading slash, case-insensitively, with `*` for any text, `/` included (`wp/v2/users*`, `wp/v2/users/{id}`). A route with paths for optional segments goes when any of them is denied, and stays when any is allowed. A route with no OpenAPI path (§2.3) is matched by its regex.
+- **Then the `clavis_include_route` filter** has the last word: `( bool $include, string $route, array $data, string $audience )`, where `$include` is what the settings decided and `$audience` is `private` (0.2 adds `public`). `Spec_Generator` applies both before `Document_Builder`, so what's left out has no operations, components or problems.
 
 ### 2.3 Conversion
 
@@ -145,10 +147,10 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 - The spike site's 901 routes: 1,718 operations in 195 ms (Docker, no opcache).
 - Both against the OpenAPI 3.1 schema (Ajv, with `$dynamicRef` swapped for a plain `$ref`, which Ajv mishandles), with every Schema Object valid JSON Schema 2020-12, every `$ref` resolving and unique operation IDs.
 
-**Filters** *(planned)*, each with `$audience`:
-- before conversion: `clavis_include_route`, `clavis_route_data`;
-- after conversion: `clavis_operation` (return `null` to drop);
-- on the whole document: `clavis_document`.
+**Filters**, each with `$audience`:
+- before conversion: `clavis_include_route` (§2.2); `clavis_route_data` *(planned)*;
+- after conversion: `clavis_operation` (return `null` to drop) *(planned)*;
+- on the whole document: `clavis_document` *(planned)*.
 
 ### 2.4 Caching (`Spec_Cache`)
 
@@ -202,7 +204,7 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Spec\Route_Source` | `includes/spec/class-route-source.php` | The routes as the index has them, with what each handler shows (§2.1) |
 | `Clavis\Spec\Index_Request` | `includes/spec/class-index-request.php` | Requests to Clavis register routes as the index does (§2.1) |
 | `Clavis\Spec\Source_Locator` | `includes/spec/class-source-locator.php` | The core, plugin or theme a callback's code comes from (§2.1) |
-| `Clavis\Spec\Route_Filter` *(planned)* | `includes/spec/` | §2.2 |
+| `Clavis\Spec\Route_Filter` | `includes/spec/class-route-filter.php` | Leaves out the routes the settings hide (§2.2) |
 | `Clavis\Spec\Path_Converter` | `includes/spec/class-path-converter.php` | Route regex → path templates and path parameters, or a problem code (§2.3) |
 | `Clavis\Spec\Ecma_Pattern` | `includes/spec/class-ecma-pattern.php` | PCRE pattern → ECMA-262 pattern valid in Unicode mode, or nothing (§2.3) |
 | `Clavis\Spec\Unsupported_Route` | `includes/spec/class-unsupported-route.php` | Internal: carries the problem code while a regex is read |
@@ -219,7 +221,7 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Spec\Spec_Generator` | `includes/spec/class-spec-generator.php` | Builds the document from the routes the request sees, with the site's details (§4) |
 | `Clavis\Spec\Document_Views` | `includes/spec/class-document-views.php` | One namespace with the components it uses; the light index (§4) |
 | `Clavis\Rest\Spec_Controller` | `includes/rest/class-spec-controller.php` | `GET clavis/v1/openapi` (§4) |
-| `Clavis\Settings\Settings` *(planned)* | `includes/settings/` | `clavis_settings` in `wp/v2/settings` |
+| `Clavis\Settings\Settings` | `includes/settings/class-settings.php` | `clavis_settings`: registered for `wp/v2/settings`, cleaned on save, autoload off |
 
 No custom tables.
 
@@ -229,7 +231,7 @@ No custom tables.
 |---|---|---|
 | role caps | `clavis_view_docs` | Administrators, on install |
 | option | `clavis_version` (autoload) | Install and upgrade routine |
-| option | `clavis_settings` (autoload off) *(planned)* | Hidden namespaces, allow/deny patterns |
+| option | `clavis_settings` (autoload off) | `hidden_namespaces`, `allowed_paths`, `denied_paths`: lists of strings |
 | transient | `clavis_spec_{hash}` (autoload off) | Compressed documents, one per audience and site state (§2.4) |
 | option | `clavis_spec_generation` (autoload off) | Goes up when the copies must be built again |
 
@@ -253,7 +255,7 @@ No custom tables.
   - `operations`: method, path, route, namespace, operation ID, summary, source, open, error, and the names of its parameters and body fields for search;
   - `problems` from `Document_Builder`, each with its namespace.
 - `Spec_Generator` builds the document in the request of the user it's for (§2.1); `Spec_Cache` keeps it (§2.4); `Document_Views` narrows and indexes it.
-- Settings will go through core's `wp/v2/settings` (`show_in_rest`, a sanitize callback on every field).
+- **Settings** go through core's `wp/v2/settings`, which asks for `manage_options`: seeing the docs isn't enough to change what they hide. `clavis_settings` is registered with a schema (three lists of strings, no other keys; core also takes a list as text separated by commas), a sanitize callback (trimmed strings without tags or surrounding slashes, no duplicates or empty ones) and autoload off through `wp_default_autoload_value`. Saving it clears the cached documents (§2.4).
 
 ## 5. Security rules
 

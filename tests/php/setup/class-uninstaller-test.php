@@ -9,6 +9,7 @@ namespace Clavis\Tests\Setup;
 
 use Clavis\Access\Capability;
 use Clavis\Setup\Installer;
+use Clavis\Settings\Settings;
 use Clavis\Setup\Uninstaller;
 use Clavis\Spec\Spec_Cache;
 use WP_UnitTestCase;
@@ -30,17 +31,19 @@ final class Uninstaller_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The capability goes from every role, and the stored version goes.
+	 * The capability goes from every role, and the stored version and settings go.
 	 */
-	public function test_removes_the_capability_and_the_version(): void {
+	public function test_removes_the_capability_the_version_and_the_settings(): void {
 		Installer::install();
 		get_role( 'editor' )->add_cap( Capability::VIEW_DOCS );
+		update_option( Settings::OPTION, array( 'hidden_namespaces' => array( 'wp/v2' ) ) );
 
 		Uninstaller::uninstall();
 
 		$this->assertFalse( get_role( 'administrator' )->has_cap( Capability::VIEW_DOCS ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( Capability::VIEW_DOCS ) );
 		$this->assertFalse( get_option( Installer::VERSION_OPTION ) );
+		$this->assertFalse( get_option( Settings::OPTION, false ) );
 	}
 
 	/**

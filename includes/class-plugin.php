@@ -27,6 +27,7 @@ final class Plugin {
 		( new Admin\Screen() )->register();
 		( new Spec\Index_Request() )->register();
 		( new Spec\Spec_Cache() )->register();
+		( new Settings\Settings() )->register();
 
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 	}
