@@ -132,7 +132,7 @@ final class Route_Source_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Each endpoint says what its handler shows: source, collection, upload, open.
+	 * Each endpoint says what its handler shows: source, action, keyed list, upload, open.
 	 */
 	public function test_tells_what_each_handler_shows(): void {
 		$endpoints = $this->routes()['/fixture/v1/items']['endpoints'];
@@ -144,19 +144,21 @@ final class Route_Source_Test extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				'source'     => $source,
-				'collection' => true,
-				'upload'     => false,
-				'open'       => true,
+				'source' => $source,
+				'action' => 'list',
+				'keyed'  => false,
+				'upload' => false,
+				'open'   => true,
 			),
 			$endpoints[0]['clavis']
 		);
 		$this->assertSame(
 			array(
-				'source'     => $source,
-				'collection' => false,
-				'upload'     => false,
-				'open'       => false,
+				'source' => $source,
+				'action' => 'create',
+				'keyed'  => false,
+				'upload' => false,
+				'open'   => false,
 			),
 			$endpoints[1]['clavis']
 		);
@@ -171,7 +173,7 @@ final class Route_Source_Test extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( '/fixture/v1/hidden', $routes );
 		$this->assertSame( array( 'GET' ), $routes['/fixture/v1/partly-hidden']['methods'] );
 		$this->assertCount( 1, $routes['/fixture/v1/partly-hidden']['endpoints'] );
-		$this->assertTrue( $routes['/fixture/v1/partly-hidden']['endpoints'][0]['clavis']['collection'] );
+		$this->assertSame( 'list', $routes['/fixture/v1/partly-hidden']['endpoints'][0]['clavis']['action'] );
 	}
 
 	/**
@@ -226,9 +228,35 @@ final class Route_Source_Test extends WP_UnitTestCase {
 		$facts     = array_column( $endpoints, 'clavis' );
 
 		$this->assertSame( array( array( 'GET' ), array( 'POST' ) ), array_column( $endpoints, 'methods' ) );
-		$this->assertSame( array( true, false ), array_column( $facts, 'collection' ) );
+		$this->assertSame( array( 'list', 'create' ), array_column( $facts, 'action' ) );
 		$this->assertSame( array( false, true ), array_column( $facts, 'upload' ) );
 		$this->assertSame( 'WordPress', $facts[0]['source']['name'] );
+	}
+
+	/**
+	 * Core's types, taxonomies, statuses and menu locations are lists keyed by name.
+	 */
+	public function test_finds_lists_keyed_by_name_in_core(): void {
+		$routes = $this->routes();
+
+		foreach ( array( '/wp/v2/types', '/wp/v2/taxonomies', '/wp/v2/statuses', '/wp/v2/menu-locations' ) as $route ) {
+			$this->assertTrue( $routes[ $route ]['endpoints'][0]['clavis']['keyed'], $route );
+		}
+
+		$this->assertFalse( $routes['/wp/v2/posts']['endpoints'][0]['clavis']['keyed'] );
+	}
+
+	/**
+	 * Core's controller methods name the action; other callbacks have none.
+	 */
+	public function test_names_the_action_from_the_controller_method(): void {
+		$routes = $this->routes();
+
+		$this->assertSame(
+			array( 'get', 'update', 'delete' ),
+			array_column( array_column( $routes['/wp/v2/posts/(?P<id>[\\d]+)']['endpoints'], 'clavis' ), 'action' )
+		);
+		$this->assertNull( $routes['/wp/v2']['endpoints'][0]['clavis']['action'] );
 	}
 
 	/**

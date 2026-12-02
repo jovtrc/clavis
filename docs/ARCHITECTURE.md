@@ -1,6 +1,6 @@
 # Clavis — Technical Architecture
 
-> Last reviewed 2026-12-01. Sections marked *(planned)* describe code that isn't written yet.
+> Last reviewed 2026-12-02. Sections marked *(planned)* describe code that isn't written yet.
 
 ## 1. Topology
 
@@ -11,7 +11,7 @@
 - No network-wide options.
 - Network activation sets up every site, including sites created later. The install runs whenever a site's stored version differs from the plugin's (§3).
 
-## 2. The spec pipeline *(in progress: `Route_Source`, `Path_Converter` and `Schema_Converter` are done)*
+## 2. The spec pipeline *(in progress: `Route_Source` and `Document_Builder`, with its converters, are done)*
 
 ```
 Route_Source ─▶ Route_Filter ─▶ Document_Builder ─▶ Spec_Cache ─▶ Spec_Controller
@@ -34,7 +34,8 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
      - Core's index filters apply as the index applies them: `rest_endpoints` through `get_routes()`, `rest_endpoints_description` per route and `rest_route_data` on the whole list. A route they drop isn't collected.
   2. **Raw handlers** from `get_routes()`, inspected and never called. `get_data_for_route()` strips what they show, so each endpoint gets it under `clavis`:
      - `source`: where the handler's code comes from (below);
-     - `collection`: the callback is a `get_items` method → arrays;
+     - `action`: what the callback does, from WP_REST_Controller's method names (`get_items` → `list`, `get_item` → `get`, `create_item`, `update_item`, `delete_item`); none for other callbacks;
+     - `keyed`: a list that is an object keyed by name (core's post types, taxonomies, statuses and menu locations);
      - `upload`: the callback is `create_item` on a `WP_REST_Attachments_Controller` → multipart;
      - `open`: no permission callback, or `'__return_true'`, which core treats as open to everyone.
   The `clavis` key in `register_rest_route()` for plugin authors comes in 0.4.
@@ -61,7 +62,7 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 
 ### 2.3 Conversion
 
-**`Path_Converter`** (`includes/spec/class-path-converter.php`) turns a route regex into OpenAPI path templates and path parameters. It reads the regex character by character, so it respects escapes, character classes and nested groups. On the spike site's 901 routes, all of them convert, with no template collisions.
+**`Path_Converter`** (`includes/spec/class-path-converter.php`) turns a route regex into OpenAPI path templates and path parameters. It reads the regex character by character, so it respects escapes, character classes and nested groups. On the spike site's 901 routes, all of them convert.
 
 *Problem codes:* `unnamed_group`, `alternation`, `lookaround`, `inline_flag`, `unsupported_group`, `pattern_outside_parameter`, `repeated_group`, `unbalanced`, `too_many_variants` (more than 8 paths). A problem means no paths at all, never a partial path.
 
@@ -75,7 +76,7 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 - **Optional segments** become two paths.
 - **Not representable** (unnamed capturing groups, alternation, lookarounds, inline flags, quantified literals): the route is reported (`x-wp-route` keeps the regex), never emitted as a broken path.
 - **Parameters whose pattern allows `/`** are marked `x-wp-allow-slash`. They're found by matching probe values with a slash against the pattern, the way WordPress matches routes (`@^…$@i`). On the spike site that's 23 parameters: core's templates, template parts, global styles, themes, plugins, font collections, block renderer, icons and abilities, plus WooCommerce Store API slugs (`[\S]+`) and an Elementor catch-all (`.+`). Try it doesn't encode them.
-- **Two regexes with the same template** are merged under the first one's parameter names, and the collision is reported.
+- **Two regexes with the same template** (OpenAPI ignores parameter names when comparing them) are merged under the first one's path, and the collision is reported. A method both have stays the first route's, and the other is reported too: OpenAPI has one operation per method and path, while WordPress picks between the routes by regex. On the spike site that's 5 pairs: WooCommerce's `{id}`/`{slug}` attributes and products, and core's `icons/{collection}` and `icons/{name}`, whose name always holds a `/`.
 
 **`Ecma_Pattern`** (`includes/spec/class-ecma-pattern.php`) turns a PCRE pattern into an ECMA-262 one, for path parameters and for the `pattern` keyword.
 - The result is valid in Unicode mode, which JSON Schema 2020-12 recommends and validators such as Ajv use. Unicode mode rejects escapes PCRE lets through: `\_`, `\@` and `\%` lose the backslash, and a dash next to an escape class (`[\w-.]`) gets one.
@@ -113,29 +114,38 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 
 *Checked* with the spike site's 7,736 schemas and arguments: all valid JSON Schema 2020-12, converted in 100 ms.
 
-**`Document_Builder`** builds the OpenAPI document.
+**`Document_Builder`** (`includes/spec/class-document-builder.php`) builds the OpenAPI 3.1 document from `Route_Source`'s routes and the site's name, REST URL, Clavis's version and whether Application Passwords are available. It returns the document and the problems. Small classes do the parts: `Operation_Builder`, `Parameter_Builder`, `Response_Builder`, `Route_Schemas`, `Shared_Components` and `Component_Names`.
 
 *Operations:*
-- One operation per method. `EDITABLE` (POST, PUT, PATCH) shares one `components.requestBodies` entry.
-- **Parameters:** GET/DELETE args → query parameters. Arrays: `style: form`, `explode: false`; objects: `deepObject`; array-or-object → its array form. The global parameters `_fields`, `_embed`, `_envelope` and `context` are documented where they apply.
-- **Bodies:** POST/PUT/PATCH args → an `application/json` body. Media create → `multipart/form-data` with `file`. `{raw, rendered}` args → `oneOf` of a string and the object.
+- One operation per method. Methods OpenAPI 3.1 doesn't have are reported (`unsupported_method`). Within one route, a method a later endpoint repeats is reported (`duplicate_operation`): WordPress only ever calls the first.
+- **Summary** from the action: "List posts" (the path's last word), "Retrieve post", "Create post", "Upload attachment", "Update post", "Delete post" (the schema title). Other callbacks get none rather than a guess.
+- **Operation ID** from the method and the path's words (`getWpV2PostsId`), numbered when two read alike.
+- **Path parameters** belong to the path item, always required. They take the type and description of the arg with their name; a string gets the route's pattern, or `x-wp-pattern` when there's no ECMA-262 one.
+- **Query parameters** (every method but POST, PUT and PATCH): arrays `style: form`, `explode: false` (comma-separated, as WordPress reads them); objects `deepObject`; array-or-object the array form. The description moves from the schema to the parameter.
+- **Global parameters,** shared components: `_fields` on reads, `_embed` on reads of routes with a schema, `_envelope` on every operation. `context` comes from the route's args where the controller takes it.
+- **Bodies:** POST, PUT and PATCH args → an `application/json` object, `required` when an arg is. When several methods of one endpoint take it (`EDITABLE`), it's one `components.requestBodies` entry named by the path. Media uploads → `multipart/form-data` with `file`. Args with `raw` and `rendered` → `oneOf` of a string and the object, as WordPress takes both.
 
 *Responses:*
-- The route schema becomes a component with a stable name qualified by namespace.
-- **Collections:** `get_items` handlers → arrays with the `X-WP-Total`/`X-WP-TotalPages` and `Link` headers. Keyed maps (types, taxonomies, statuses) → `additionalProperties`.
-- **Status codes:** 201 on create. Delete with `force` → `anyOf` of the item and `{deleted, previous}`.
-- **Errors:** a shared `WP_Error` schema with `additional_errors`, plus 400 (`rest_invalid_param` with `data.params`/`data.details`), 401, 403 and 404.
+- **Route schemas** become components. Identical schemas share one, named `namespace.title` (`wp.v2.post`). When one title names different schemas (17 on the spike site, mostly revisions and autosaves), each is named by its first route's path (`wp.v2.posts.parent.revisions`), so names don't depend on which plugin registered first.
+- **The success** follows the action: a list → an array of the schema, with the `X-WP-Total`, `X-WP-TotalPages` and `Link` headers when it takes `page` or `per_page` (core's templates and themes don't paginate); a keyed list → `additionalProperties`; create → 201; delete with `force` → `anyOf` of the item and `{deleted, previous}`; anything else → the schema, which WordPress defines as the route's resource. With no schema, the JSON is left undescribed.
+- **Errors,** shared components with a `WP_Error` schema (`data.params`, `data.details` and `additional_errors`): 400 when the endpoint takes args, 401 and 403 unless it's open, 404 when the path has parameters.
 
 *Security:*
-- Schemes `cookieNonce` (`X-WP-Nonce`) and `applicationPassword` (HTTP basic). The latter is declared only when Application Passwords are available.
-- Open routes get `security: [{}]`, marked as inferred.
+- Schemes `cookieNonce` (`X-WP-Nonce`) and `applicationPassword` (HTTP basic). The latter is declared only when Application Passwords are available. The document's `security` is either one.
+- Open handlers get `security: [{}]` and `x-wp-open: true`: inferred from their permission callback.
 
 *Document:*
 - **Dates:** `date-time` values may come without a time zone (core's `date` is in the site's); the `info` description says so.
-- **Info and servers:** `info` uses the site name (entities decoded) and Clavis's version, never WordPress's. `servers` comes from `rest_url()`.
-- **Tags:** tags per namespace. Extensions `x-wp-source`, `x-wp-route`, `x-wp-namespace`.
+- **Info and servers:** `info` uses the site name (entities decoded by the caller) and Clavis's version, never WordPress's. `servers` comes from `rest_url()`.
+- **Tags:** one per namespace. Extensions `x-wp-route`, `x-wp-namespace`, `x-wp-source` and `x-wp-error` (`schema_failed`).
+- **Problems:** `{code, route, path}`, where `path` points into the route data (`/schema/properties/at/type`, `/endpoints/0/args/when/type`, `/endpoints/0/methods/1`, or empty for the route). Codes: the path and schema ones above, `schema_failed`, `unsupported_method`, `path_collision`, `duplicate_operation`.
 
-**Filters**, each with `$audience`:
+*Checked:*
+- Core's routes on WordPress 7.1.5: 256 operations, built in 17–29 ms.
+- The spike site's 901 routes: 1,718 operations in 195 ms (Docker, no opcache).
+- Both against the OpenAPI 3.1 schema (Ajv, with `$dynamicRef` swapped for a plain `$ref`, which Ajv mishandles), with every Schema Object valid JSON Schema 2020-12, every `$ref` resolving and unique operation IDs.
+
+**Filters** *(planned)*, each with `$audience`:
 - before conversion: `clavis_include_route`, `clavis_route_data`;
 - after conversion: `clavis_operation` (return `null` to drop);
 - on the whole document: `clavis_document`.
@@ -198,7 +208,13 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Spec\Unsupported_Route` | `includes/spec/class-unsupported-route.php` | Internal: carries the problem code while a regex is read |
 | `Clavis\Spec\Schema_Converter` | `includes/spec/class-schema-converter.php` | WordPress schema → JSON Schema 2020-12, with the problems found (§2.3) |
 | `Clavis\Spec\Keyword_Converter` | `includes/spec/class-keyword-converter.php` | The keywords that hold no schemas: types, formats, bounds, enums (§2.3) |
-| `Clavis\Spec\Document_Builder` *(planned)* | `includes/spec/` | §2.3 |
+| `Clavis\Spec\Document_Builder` | `includes/spec/class-document-builder.php` | Routes → the OpenAPI 3.1 document, with the problems found (§2.3) |
+| `Clavis\Spec\Operation_Builder` | `includes/spec/class-operation-builder.php` | One operation: summary, ID, parameters, body, responses, security (§2.3) |
+| `Clavis\Spec\Parameter_Builder` | `includes/spec/class-parameter-builder.php` | Args → path and query parameters and request bodies (§2.3) |
+| `Clavis\Spec\Response_Builder` | `includes/spec/class-response-builder.php` | The responses of an operation (§2.3) |
+| `Clavis\Spec\Route_Schemas` | `includes/spec/class-route-schemas.php` | One component per distinct route schema, with stable names (§2.3) |
+| `Clavis\Spec\Shared_Components` | `includes/spec/class-shared-components.php` | `WP_Error`, error responses, pagination headers, global parameters, security schemes (§2.3) |
+| `Clavis\Spec\Component_Names` | `includes/spec/class-component-names.php` | Valid, unique component names and operation IDs (§2.3) |
 | `Clavis\Spec\Spec_Cache` *(planned)* | `includes/spec/` | §2.4 |
 | `Clavis\Rest\Spec_Controller` *(planned)* | `includes/rest/` | `GET clavis/v1/openapi` |
 | `Clavis\Settings\Settings` *(planned)* | `includes/settings/` | `clavis_settings` in `wp/v2/settings` |

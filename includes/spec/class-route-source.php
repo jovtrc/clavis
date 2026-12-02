@@ -8,16 +8,40 @@
 namespace Clavis\Spec;
 
 use WP_REST_Attachments_Controller;
+use WP_REST_Menu_Locations_Controller;
+use WP_REST_Post_Statuses_Controller;
+use WP_REST_Post_Types_Controller;
 use WP_REST_Server;
+use WP_REST_Taxonomies_Controller;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Reads each route's index data in the help context, and what its raw handlers show: where they come
- * from, whether they list or upload, and whether they're open to everyone. Handlers are inspected,
- * never called.
+ * from, what they do, and whether they're open to everyone. Handlers are inspected, never called.
  */
 final class Route_Source {
+
+	/**
+	 * Actions named by WP_REST_Controller's methods.
+	 */
+	private const ACTIONS = array(
+		'get_items'   => 'list',
+		'get_item'    => 'get',
+		'create_item' => 'create',
+		'update_item' => 'update',
+		'delete_item' => 'delete',
+	);
+
+	/**
+	 * Core controllers whose lists are objects keyed by name.
+	 */
+	private const KEYED = array(
+		WP_REST_Post_Types_Controller::class,
+		WP_REST_Taxonomies_Controller::class,
+		WP_REST_Post_Statuses_Controller::class,
+		WP_REST_Menu_Locations_Controller::class,
+	);
 
 	/**
 	 * Takes the REST server to read routes from.
@@ -111,29 +135,47 @@ final class Route_Source {
 	 * What a handler shows without being called.
 	 *
 	 * @param array<string, mixed> $handler Raw handler.
-	 * @return array{source: array{type: string, slug: string, name: string}|null, collection: bool, upload: bool, open: bool}
+	 * @return array{source: array{type: string, slug: string, name: string}|null, action: string|null, keyed: bool, upload: bool, open: bool}
 	 */
 	private function findings( array $handler ): array {
 		$callback   = $handler['callback'] ?? null;
-		$method     = $this->method( $callback );
+		$action     = self::ACTIONS[ $this->method( $callback ) ] ?? null;
+		$controller = is_array( $callback ) ? ( $callback[0] ?? null ) : null;
 		$permission = $handler['permission_callback'] ?? null;
 
 		return array(
-			'source'     => $this->locator->locate( $callback ),
-			'collection' => 'get_items' === $method,
-			'upload'     => 'create_item' === $method && is_a( $callback[0], WP_REST_Attachments_Controller::class, true ),
-			'open'       => empty( $permission ) || '__return_true' === $permission,
+			'source' => $this->locator->locate( $callback ),
+			'action' => $action,
+			'keyed'  => 'list' === $action && $this->is_any( $controller, self::KEYED ),
+			'upload' => 'create' === $action && $this->is_any( $controller, array( WP_REST_Attachments_Controller::class ) ),
+			'open'   => empty( $permission ) || '__return_true' === $permission,
 		);
 	}
 
 	/**
-	 * The method name of a callback, in lowercase, or null when it's not a method.
+	 * The method name of a callback, in lowercase; empty when it's not a method.
 	 *
 	 * @param mixed $callback Route callback.
 	 */
-	private function method( mixed $callback ): ?string {
+	private function method( mixed $callback ): string {
 		$method = is_array( $callback ) && isset( $callback[0], $callback[1] ) ? $callback[1] : null;
 
-		return is_string( $method ) ? strtolower( $method ) : null;
+		return is_string( $method ) ? strtolower( $method ) : '';
+	}
+
+	/**
+	 * Whether a controller is an instance of one of the classes.
+	 *
+	 * @param mixed    $controller Controller object or class name.
+	 * @param string[] $classes    Class names.
+	 */
+	private function is_any( mixed $controller, array $classes ): bool {
+		foreach ( $classes as $class ) {
+			if ( ( is_object( $controller ) || is_string( $controller ) ) && is_a( $controller, $class, true ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }
