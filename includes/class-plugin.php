@@ -15,10 +15,16 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 
 	/**
+	 * Namespace of Clavis's REST routes.
+	 */
+	public const REST_NAMESPACE = 'clavis/v1';
+
+	/**
 	 * Registers the hooks of every module.
 	 */
 	public static function boot(): void {
 		( new Setup\Installer() )->register();
 		( new Admin\Screen() )->register();
+		( new Spec\Index_Request() )->register();
 	}
 }

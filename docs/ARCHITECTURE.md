@@ -1,6 +1,6 @@
 # Clavis — Technical Architecture
 
-> Last reviewed 2026-11-28. Sections marked *(planned)* describe code that isn't written yet.
+> Last reviewed 2026-12-01. Sections marked *(planned)* describe code that isn't written yet.
 
 ## 1. Topology
 
@@ -11,7 +11,7 @@
 - No network-wide options.
 - Network activation sets up every site, including sites created later. The install runs whenever a site's stored version differs from the plugin's (§3).
 
-## 2. The spec pipeline *(in progress: `Path_Converter` and `Schema_Converter` are done)*
+## 2. The spec pipeline *(in progress: `Route_Source`, `Path_Converter` and `Schema_Converter` are done)*
 
 ```
 Route_Source ─▶ Route_Filter ─▶ Document_Builder ─▶ Spec_Cache ─▶ Spec_Controller
@@ -24,17 +24,29 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 ### 2.1 Route collection (`Route_Source`)
 
 - **Collect as the REST index does.** Some plugins register routes depending on the requested REST route. WooCommerce registers `wc-analytics` only when the request is for the index (`/`) or that namespace, and only one namespace for requests to its own known ones. Collected from Clavis's own route, a site with WooCommerce misses 89 routes.
-  - **Fix:** while `rest_api_init` runs for a Clavis request (REST or WP-CLI), `$wp->query_vars['rest_route']` reads `/`. A callback at `PHP_INT_MIN` sets it and one at `PHP_INT_MAX` restores it.
+  - **Fix (`Index_Request`):** while `rest_api_init` runs for a request to Clavis's REST namespace (`clavis/v1`, matched as WordPress matches routes), `$wp->query_vars['rest_route']` reads `/`. A callback at `PHP_INT_MIN` sets it and one at `PHP_INT_MAX` restores it. Other requests are left alone. WP-CLI comes with `wp clavis export` (0.4).
   - Core reads the route only after `rest_api_init` (`rest_api_loaded()`), so routing is unaffected.
-  - Tested with a fixture plugin that registers routes lazily like WooCommerce.
+  - Tested with a route registered lazily like WooCommerce's. On the spike site, a Clavis request sees 921 routes, the same as the index computed in that request and 89 more than any other request.
+  - The bare `/wp-json/` URL can still show fewer: Polylang registers `pll/v1` for every REST URL except that one. Those routes exist and are served, so Clavis lists them.
 - **Two layers:**
-  1. **Route data.** `rest_get_server()->get_data_for_route( $route, $handlers, 'help' )`, one route at a time, each inside `try { } catch ( \Throwable )`, so one broken plugin's schema callback can't fail the document; the route is marked `x-wp-error`. This applies `show_in_index` per handler, normalizes methods and args, and includes the route schema (`help` context only).
-  2. **Raw handlers** from `get_routes()`, inspected and never called:
-     - `callback`: media uploads (`WP_REST_Attachments_Controller` → multipart) and collections (`get_items` → arrays);
-     - `permission_callback`: `'__return_true'` → open to everyone;
-     - Clavis's override key.
-     `get_data_for_route()` strips all three.
-- **Source attribution:** Reflection on the handler callback gives the file of its runtime class or function. That file is matched against `wp-includes`/`wp-admin`, `WP_PLUGIN_DIR`, `WPMU_PLUGIN_DIR` (symlinks through `$wp_plugin_paths`) and the theme root, then named from the plugin headers → `x-wp-source`.
+  1. **Route data.** `rest_get_server()->get_data_for_route( $route, $handlers, 'help' )` for the handlers the index shows, one route at a time, each inside `try { } catch ( \Throwable )`. This normalizes methods and args and includes the route schema (`help` context only).
+     - When the schema callback throws, the route keeps its `view`-context data (methods and args, no schema) and `clavis.error` is `schema_failed`. One broken plugin can't fail the document.
+     - Core's index filters apply as the index applies them: `rest_endpoints` through `get_routes()`, `rest_endpoints_description` per route and `rest_route_data` on the whole list. A route they drop isn't collected.
+  2. **Raw handlers** from `get_routes()`, inspected and never called. `get_data_for_route()` strips what they show, so each endpoint gets it under `clavis`:
+     - `source`: where the handler's code comes from (below);
+     - `collection`: the callback is a `get_items` method → arrays;
+     - `upload`: the callback is `create_item` on a `WP_REST_Attachments_Controller` → multipart;
+     - `open`: no permission callback, or `'__return_true'`, which core treats as open to everyone.
+  The `clavis` key in `register_rest_route()` for plugin authors comes in 0.4.
+- **Source attribution (`Source_Locator`):**
+  - The file comes from Reflection: the runtime class of a method callback, the object a closure is bound to, or else the function or closure itself.
+  - That file is matched against `wp-includes`/`wp-admin`, `WP_PLUGIN_DIR`, `WPMU_PLUGIN_DIR` and the active theme's root, longest first, with symlinked plugins mapped back through `$wp_plugin_paths`.
+  - A source is `{type, slug, name}`:
+    - `type` is `core`, `plugin`, `mu-plugin` or `theme`;
+    - `slug` is the folder under the root, or the file for a single-file plugin;
+    - `name` comes from the `Plugin Name` or `Theme Name` header, read with `get_file_data()` (the folder's `<slug>.php` first), or else the slug.
+  - Core is `WordPress`. Code outside every root has no source.
+  - On the spike site every one of the 1,313 endpoints has its source.
 - **Audience:** the routes and schemas a request sees are fixed for its user (they are registered during `rest_api_init`). A document is generated by a request **of its audience**, never by switching users:
   - the private document by the signed-in user;
   - the public one (0.2) by a logged-out request.
@@ -150,6 +162,7 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | Operations | 1,740 |
 | Namespaces | 38 |
 | Route data | `get_data_for_routes( 'help' )` 20–72 ms, +13 MB, peak 43 MB |
+| `Route_Source` (2026-12-01, 921 routes) | 35–180 ms with schemas not yet built, 20–26 ms once built (as fast as core's index), +14 MB |
 | Response schemas | 65% of routes (core and WooCommerce 83–98%; several plugins 0%) |
 | Typed args | 98% |
 | Optional path segments | 0 |
@@ -176,7 +189,9 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Setup\Installer` | `includes/setup/class-installer.php` | Gives administrators the capability whenever the stored version differs (activation, network sites, upgrades) |
 | `Clavis\Setup\Uninstaller` | `includes/setup/class-uninstaller.php` | On delete, removes the capability, settings, cached documents and version, on every site |
 | `Clavis\Admin\Screen` | `includes/admin/class-screen.php` | Tools → API Docs (`tools.php?page=clavis`); enqueues the app from `build/admin.asset.php` |
-| `Clavis\Spec\Route_Source` *(planned)* | `includes/spec/` | §2.1 |
+| `Clavis\Spec\Route_Source` | `includes/spec/class-route-source.php` | The routes as the index has them, with what each handler shows (§2.1) |
+| `Clavis\Spec\Index_Request` | `includes/spec/class-index-request.php` | Requests to Clavis register routes as the index does (§2.1) |
+| `Clavis\Spec\Source_Locator` | `includes/spec/class-source-locator.php` | The core, plugin or theme a callback's code comes from (§2.1) |
 | `Clavis\Spec\Route_Filter` *(planned)* | `includes/spec/` | §2.2 |
 | `Clavis\Spec\Path_Converter` | `includes/spec/class-path-converter.php` | Route regex → path templates and path parameters, or a problem code (§2.3) |
 | `Clavis\Spec\Ecma_Pattern` | `includes/spec/class-ecma-pattern.php` | PCRE pattern → ECMA-262 pattern valid in Unicode mode, or nothing (§2.3) |
