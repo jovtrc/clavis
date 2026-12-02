@@ -855,18 +855,19 @@ final class Document_Builder_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A problem as the builder reports it.
+	 * A problem as the builder reports it, in the "demo/v1" namespace.
 	 *
 	 * @param string $code  Problem code.
 	 * @param string $route Route regex.
 	 * @param string $path  Where in the route data.
-	 * @return array{code: string, route: string, path: string}
+	 * @return array{code: string, route: string, path: string, namespace: string}
 	 */
 	private static function problem( string $code, string $route, string $path ): array {
 		return array(
-			'code'  => $code,
-			'route' => $route,
-			'path'  => $path,
+			'code'      => $code,
+			'route'     => $route,
+			'path'      => $path,
+			'namespace' => 'demo/v1',
 		);
 	}
 

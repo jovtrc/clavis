@@ -11,7 +11,7 @@
 - No network-wide options.
 - Network activation sets up every site, including sites created later. The install runs whenever a site's stored version differs from the plugin's (§3).
 
-## 2. The spec pipeline *(in progress: `Route_Source` and `Document_Builder`, with its converters, are done)*
+## 2. The spec pipeline *(in progress: all but `Route_Filter`, the filters and the validation in CI are done)*
 
 ```
 Route_Source ─▶ Route_Filter ─▶ Document_Builder ─▶ Spec_Cache ─▶ Spec_Controller
@@ -138,7 +138,7 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 - **Dates:** `date-time` values may come without a time zone (core's `date` is in the site's); the `info` description says so.
 - **Info and servers:** `info` uses the site name (entities decoded by the caller) and Clavis's version, never WordPress's. `servers` comes from `rest_url()`.
 - **Tags:** one per namespace. Extensions `x-wp-route`, `x-wp-namespace`, `x-wp-source` and `x-wp-error` (`schema_failed`).
-- **Problems:** `{code, route, path}`, where `path` points into the route data (`/schema/properties/at/type`, `/endpoints/0/args/when/type`, `/endpoints/0/methods/1`, or empty for the route). Codes: the path and schema ones above, `schema_failed`, `unsupported_method`, `path_collision`, `duplicate_operation`.
+- **Problems:** `{code, route, path, namespace}`, where `path` points into the route data (`/schema/properties/at/type`, `/endpoints/0/args/when/type`, `/endpoints/0/methods/1`, or empty for the route). Codes: the path and schema ones above, `schema_failed`, `unsupported_method`, `path_collision`, `duplicate_operation`.
 
 *Checked:*
 - Core's routes on WordPress 7.1.5: 256 operations, built in 17–29 ms.
@@ -152,15 +152,14 @@ Services (`Route_Filter`, `Path_Converter`, `Schema_Converter`, `Document_Builde
 
 ### 2.4 Caching (`Spec_Cache`)
 
-- One entry per audience: public, or the signed-in user. The private document is cached per user ID.
-- **Stored gzip-compressed** (`gzencode`). A help-context route list on a WooCommerce site is about 4 MB of JSON and about 240 KB compressed.
-- Object cache when there is one; otherwise transients with autoload off.
-- **Cleared** on:
-  - `activated_plugin`, `deactivated_plugin`, `upgrader_process_complete`, `switch_theme`;
-  - `clavis_settings` changes;
-  - a WordPress version change.
-- Expiry is a safety net.
-- A lock stops concurrent rebuilds. Correctness never depends on the cache.
+- One copy per audience: the private document is cached per user ID (`user-{id}`); the public one (0.2) will have its own. A copy is never served to another audience: the audience is part of its key.
+- **Stored as transients,** so an object cache is used when there is one, and otherwise the options table with autoload off. Expiry (a day) is only a safety net.
+- **Compressed:** JSON, gzip, then hexadecimal, because the options table only takes text. On the spike site a 3.6 MB document is stored in 467 KB. Not `serialize()` or `base64`: WPCS and Plugin Check flag both. Reading it back keeps empty objects (`{}`) as objects.
+- **Keyed by what the routes depend on:** the audience, a generation counter, the WordPress and Clavis versions, the locale, the theme, and the site's and network's active plugins. A new version, locale, theme or plugin set never reads an old copy, including on the other sites of a network.
+- **Cleared** (the generation goes up) on `activated_plugin`, `deactivated_plugin`, `upgrader_process_complete`, `switch_theme`, and the first and later saves of `clavis_settings`. On a network, an update made from one site reaches the other sites' copies when they expire.
+- **No lock in 0.1.** Each copy belongs to one user, who rarely asks twice at once, and a request waiting for another's copy can't see it through the options API: the option cache keeps "not found" for the whole request. The public document (0.2), shared by every visitor, gets one.
+- **Uninstall** deletes this site's stored copies and the generation counter; copies in an object cache expire.
+- Correctness never depends on the cache: a copy that can't be read is built again.
 
 ### 2.5 Measured (spike, 2026-11-28)
 
@@ -173,6 +172,7 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | Namespaces | 38 |
 | Route data | `get_data_for_routes( 'help' )` 20–72 ms, +13 MB, peak 43 MB |
 | `Route_Source` (2026-12-01, 921 routes) | 35–180 ms with schemas not yet built, 20–26 ms once built (as fast as core's index), +14 MB |
+| `GET clavis/v1/openapi` (2026-12-02, 1,748 operations) | 0.54 s built, 0.26 s from the copy; document 3.6 MB, index 730 KB, `wc/v3` 557 KB |
 | Response schemas | 65% of routes (core and WooCommerce 83–98%; several plugins 0%) |
 | Typed args | 98% |
 | Optional path segments | 0 |
@@ -215,8 +215,10 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Spec\Route_Schemas` | `includes/spec/class-route-schemas.php` | One component per distinct route schema, with stable names (§2.3) |
 | `Clavis\Spec\Shared_Components` | `includes/spec/class-shared-components.php` | `WP_Error`, error responses, pagination headers, global parameters, security schemes (§2.3) |
 | `Clavis\Spec\Component_Names` | `includes/spec/class-component-names.php` | Valid, unique component names and operation IDs (§2.3) |
-| `Clavis\Spec\Spec_Cache` *(planned)* | `includes/spec/` | §2.4 |
-| `Clavis\Rest\Spec_Controller` *(planned)* | `includes/rest/` | `GET clavis/v1/openapi` |
+| `Clavis\Spec\Spec_Cache` | `includes/spec/class-spec-cache.php` | Each audience's built document, compressed in a transient (§2.4) |
+| `Clavis\Spec\Spec_Generator` | `includes/spec/class-spec-generator.php` | Builds the document from the routes the request sees, with the site's details (§4) |
+| `Clavis\Spec\Document_Views` | `includes/spec/class-document-views.php` | One namespace with the components it uses; the light index (§4) |
+| `Clavis\Rest\Spec_Controller` | `includes/rest/class-spec-controller.php` | `GET clavis/v1/openapi` (§4) |
 | `Clavis\Settings\Settings` *(planned)* | `includes/settings/` | `clavis_settings` in `wp/v2/settings` |
 
 No custom tables.
@@ -228,7 +230,8 @@ No custom tables.
 | role caps | `clavis_view_docs` | Administrators, on install |
 | option | `clavis_version` (autoload) | Install and upgrade routine |
 | option | `clavis_settings` (autoload off) *(planned)* | Hidden namespaces, allow/deny patterns |
-| cache / transient | `clavis_spec_{audience}` *(planned)* | Compressed OpenAPI documents |
+| transient | `clavis_spec_{hash}` (autoload off) | Compressed documents, one per audience and site state (§2.4) |
+| option | `clavis_spec_generation` (autoload off) | Goes up when the copies must be built again |
 
 ### Storage conventions
 
@@ -236,15 +239,21 @@ No custom tables.
 - Read site-level switches late (`init` or later), never at file load.
 - Never call our own REST API server-side; controllers and hooks share service classes.
 
-## 4. REST API *(planned)*
+## 4. REST API
 
 | Method | Route | Purpose | Permission |
 |---|---|---|---|
-| GET | `clavis/v1/openapi` | The OpenAPI document; `namespace` for one namespace, `view=index` for the light index (namespaces, operations, summaries) | `clavis_view_docs` |
+| GET | `clavis/v1/openapi` | The signed-in user's OpenAPI document | `clavis_view_docs` |
 
-- Plain `WP_REST_Controller` subclasses with full schemas, `args` validation and a `permission_callback`.
-- `show_in_index => false` on Clavis's own private routes.
-- Settings go through core's `wp/v2/settings` (`show_in_rest`, a sanitize callback on every field).
+- **`Clavis\Rest\Spec_Controller`,** a plain `WP_REST_Controller` subclass with a schema, `args` validation and a `permission_callback` (401 logged out, 403 without the capability). Registered with `show_in_index => false`, so it's in neither the REST index nor the documents.
+- **`namespace`:** only that namespace's operations, with only the components they use, so an export of one namespace stands on its own. A namespace the document doesn't have → 404 `clavis_unknown_namespace`.
+- **`view`:** `document` (default) or `index`, the light index the docs screen loads first:
+  - `title`;
+  - `namespaces`: name and number of operations;
+  - `operations`: method, path, route, namespace, operation ID, summary, source, open, error, and the names of its parameters and body fields for search;
+  - `problems` from `Document_Builder`, each with its namespace.
+- `Spec_Generator` builds the document in the request of the user it's for (§2.1); `Spec_Cache` keeps it (§2.4); `Document_Views` narrows and indexes it.
+- Settings will go through core's `wp/v2/settings` (`show_in_rest`, a sanitize callback on every field).
 
 ## 5. Security rules
 

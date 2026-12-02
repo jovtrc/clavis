@@ -8,6 +8,7 @@
 namespace Clavis\Setup;
 
 use Clavis\Access\Capability;
+use Clavis\Spec\Spec_Cache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,5 +46,6 @@ final class Uninstaller {
 	private static function uninstall_site(): void {
 		Capability::revoke();
 		delete_option( Installer::VERSION_OPTION );
+		Spec_Cache::purge();
 	}
 }

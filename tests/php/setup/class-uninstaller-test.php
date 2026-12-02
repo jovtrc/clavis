@@ -10,6 +10,7 @@ namespace Clavis\Tests\Setup;
 use Clavis\Access\Capability;
 use Clavis\Setup\Installer;
 use Clavis\Setup\Uninstaller;
+use Clavis\Spec\Spec_Cache;
 use WP_UnitTestCase;
 
 /**
@@ -40,6 +41,21 @@ final class Uninstaller_Test extends WP_UnitTestCase {
 		$this->assertFalse( get_role( 'administrator' )->has_cap( Capability::VIEW_DOCS ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( Capability::VIEW_DOCS ) );
 		$this->assertFalse( get_option( Installer::VERSION_OPTION ) );
+	}
+
+	/**
+	 * Stored documents go too.
+	 */
+	public function test_removes_the_stored_documents(): void {
+		$cache = new Spec_Cache();
+		$cache->get( 'user-1', static fn (): array => array( 'document' => array( 'openapi' => '3.1.0' ) ) );
+		$key = $cache->key( 'user-1' );
+		$cache->clear();
+
+		Uninstaller::uninstall();
+
+		$this->assertFalse( get_transient( $key ) );
+		$this->assertFalse( get_option( Spec_Cache::GENERATION_OPTION ) );
 	}
 
 	/**

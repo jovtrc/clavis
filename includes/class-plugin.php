@@ -26,5 +26,15 @@ final class Plugin {
 		( new Setup\Installer() )->register();
 		( new Admin\Screen() )->register();
 		( new Spec\Index_Request() )->register();
+		( new Spec\Spec_Cache() )->register();
+
+		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
+	}
+
+	/**
+	 * Registers Clavis's REST routes.
+	 */
+	public static function register_routes(): void {
+		( new Rest\Spec_Controller() )->register_routes();
 	}
 }

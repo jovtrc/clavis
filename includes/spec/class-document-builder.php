@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * paths, one operation per method, and the components they share. What can't be
  * described is left out or marked, and reported with where it is in the route data.
  *
- * @phpstan-type Problem array{code: string, route: string, path: string}
+ * @phpstan-type Problem array{code: string, route: string, path: string, namespace: string}
  */
 final class Document_Builder {
 
@@ -72,6 +72,13 @@ final class Document_Builder {
 	private array $problems = array();
 
 	/**
+	 * Each route's namespace, for its problems.
+	 *
+	 * @var array<string, string>
+	 */
+	private array $namespaces = array();
+
+	/**
 	 * Operation IDs in use.
 	 *
 	 * @var Component_Names
@@ -114,6 +121,7 @@ final class Document_Builder {
 	 */
 	public function build( array $routes, array $site ): array {
 		$this->start();
+		$this->namespaces = array_map( static fn ( $data ): string => is_string( $data['namespace'] ?? null ) ? $data['namespace'] : '', $routes );
 
 		$variants = $this->variants( $routes );
 		$schemas  = $this->route_schemas->collect(
@@ -122,7 +130,9 @@ final class Document_Builder {
 			new Component_Names( '-', array( 'WP_Error' ) )
 		);
 
-		array_push( $this->problems, ...$schemas['problems'] );
+		foreach ( $schemas['problems'] as $problem ) {
+			$this->report( $problem['code'], $problem['route'], $problem['path'] );
+		}
 
 		foreach ( $variants as $route => $route_variants ) {
 			$this->add_route( (string) $route, $routes[ $route ], $route_variants, $schemas['refs'][ $route ] ?? null );
@@ -369,9 +379,10 @@ final class Document_Builder {
 	 */
 	private function report( string $code, string $route, string $path ): void {
 		$this->problems[] = array(
-			'code'  => $code,
-			'route' => $route,
-			'path'  => $path,
+			'code'      => $code,
+			'route'     => $route,
+			'path'      => $path,
+			'namespace' => $this->namespaces[ $route ] ?? '',
 		);
 	}
 
