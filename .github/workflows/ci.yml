@@ -1,5 +1,6 @@
-# Standards, types, build, PHP tests (single site and multisite), and Plugin
-# Check on the release contents. Runs on trunk, on release branches and on pull
+# Standards, types, build, PHP tests (single site and multisite), the OpenAPI
+# document of core's routes validated against OpenAPI 3.1, and Plugin Check on
+# the release contents. Runs on trunk, on release branches and on pull
 # requests. Changes to docs and plugin page assets alone skip CI.
 name: CI
 
@@ -49,6 +50,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm wp-env:test start
       - run: pnpm test:php
+        if: matrix.site == 'single'
+      - run: pnpm validate:openapi
         if: matrix.site == 'single'
       - run: pnpm test:php:multisite
         if: matrix.site == 'multisite'

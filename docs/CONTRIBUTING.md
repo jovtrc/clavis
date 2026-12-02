@@ -32,10 +32,10 @@ Run these before opening a pull request:
 ```sh
 composer run phpcs && composer run phpstan     # composer run phpcbf fixes formatting
 pnpm typecheck && pnpm lint:js && pnpm lint:css
-pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm wp-env:test stop
+pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm validate:openapi && pnpm wp-env:test stop
 ```
 
-The PHP tests run on their own wp-env site (port 8893), because WordPress's test suite wipes the database it runs on.
+The PHP tests run on their own wp-env site (port 8893), because WordPress's test suite wipes the database it runs on. `pnpm validate:openapi` builds the document of that site's routes into `dist/openapi.json` and validates it against OpenAPI 3.1.
 
 ## Code
 

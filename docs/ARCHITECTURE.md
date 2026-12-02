@@ -11,7 +11,7 @@
 - No network-wide options.
 - Network activation sets up every site, including sites created later. The install runs whenever a site's stored version differs from the plugin's (§3).
 
-## 2. The spec pipeline *(in progress: all but `Route_Filter`, the filters and the validation in CI are done)*
+## 2. The spec pipeline *(done; `Route_Filter` comes with hiding routes, #6, and the filters are planned)*
 
 ```
 Route_Source ─▶ Route_Filter ─▶ Document_Builder ─▶ Spec_Cache ─▶ Spec_Controller
@@ -309,7 +309,10 @@ No custom tables.
   - tests first, with fixture routes registered in the test's `rest_api_init`;
   - snapshot JSON of the expected document;
   - fixture plugins that misbehave on purpose (lazy routes, a broken schema callback, a subclass of a core controller, hard regexes).
-- **Spec validity** *(planned)*: CI generates the document for core's routes and validates it against the OpenAPI 3.1 schema.
+- **Spec validity:** `pnpm validate:openapi` builds the document of the test site's routes as an administrator (`bin/openapi-document.php`, through `wp eval-file`) and validates it (`bin/validate-openapi.mjs`):
+  - against the OpenAPI 3.1 schema-base, so every Schema Object is checked against OpenAPI's dialect of JSON Schema 2020-12, with `@hyperjump/json-schema`, which implements `$dynamicRef` (Ajv doesn't, for that schema);
+  - every `$ref` resolving, and operation IDs unique, which the schema can't check.
+  The document is built on every run, never committed: a snapshot would break with each WordPress release, and CI tests the latest.
 - **E2E** *(planned)*: Playwright via `wp-scripts test-playwright` on WordPress Playground, at the oldest supported versions (WordPress 7.0, PHP 8.2), with an in-site version probe. Accessibility: axe-core (WCAG 2.2 A and AA).
 - **Compatibility** *(by hand)*: a wp-env with WooCommerce and other plugins with many routes. Not in CI.
 
@@ -322,7 +325,7 @@ No custom tables.
 - **When:** pushes to `trunk` and `release/**`, and pull requests. Pushes that change only Markdown, `docs/`, `.wordpress-org/` or `LICENSE` skip CI.
 - **Jobs:**
   - standards and types (phpcs, phpstan, tsc, eslint, stylelint);
-  - PHP tests (single site and multisite, latest WordPress, PHP 8.2);
+  - PHP tests (single site and multisite, latest WordPress, PHP 8.2), and on single site the OpenAPI validation of core's routes;
   - Plugin Check (`wordpress/plugin-check-action`) on the release build.
 - Lean on purpose: no extra PHP or WordPress versions in the matrix; new versions are checked by hand.
 

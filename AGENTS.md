@@ -18,7 +18,7 @@ composer install && pnpm install
 pnpm build                                   # pnpm start to watch
 composer run phpcs && composer run phpstan   # composer run phpcbf fixes formatting
 pnpm typecheck && pnpm lint:js && pnpm lint:css
-pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm wp-env:test stop
+pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm validate:openapi && pnpm wp-env:test stop
 ```
 
 ## Rules

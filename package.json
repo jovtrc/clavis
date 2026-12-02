@@ -17,10 +17,12 @@
 		"wp-env": "wp-env",
 		"wp-env:test": "wp-env --config=.wp-env.test.json",
 		"test:php": "wp-env run cli --config=.wp-env.test.json --env-cwd=wp-content/plugins/clavis vendor/bin/phpunit",
-		"test:php:multisite": "wp-env run cli --config=.wp-env.test.json --env-cwd=wp-content/plugins/clavis env WP_MULTISITE=1 vendor/bin/phpunit"
+		"test:php:multisite": "wp-env run cli --config=.wp-env.test.json --env-cwd=wp-content/plugins/clavis env WP_MULTISITE=1 vendor/bin/phpunit",
+		"validate:openapi": "wp-env run cli --config=.wp-env.test.json --env-cwd=wp-content/plugins/clavis wp eval-file bin/openapi-document.php dist/openapi.json --user=admin && node bin/validate-openapi.mjs dist/openapi.json"
 	},
 	"prettier": "@wordpress/prettier-config",
 	"devDependencies": {
+		"@hyperjump/json-schema": "^1.18.1",
 		"@types/react": "^18.3.31",
 		"@types/react-dom": "^18.3.7",
 		"@wordpress/element": "^10.2.0",
