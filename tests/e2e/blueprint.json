@@ -1,0 +1,17 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"preferredVersions": {
+		"php": "8.2",
+		"wp": "7.0"
+	},
+	"steps": [
+		{
+			"step": "activatePlugin",
+			"pluginPath": "clavis/clavis.php"
+		},
+		{
+			"step": "activatePlugin",
+			"pluginPath": "clavis-e2e/clavis-e2e.php"
+		}
+	]
+}

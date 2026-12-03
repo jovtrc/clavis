@@ -315,7 +315,9 @@ No custom tables.
   - against the OpenAPI 3.1 schema-base, so every Schema Object is checked against OpenAPI's dialect of JSON Schema 2020-12, with `@hyperjump/json-schema`, which implements `$dynamicRef` (Ajv doesn't, for that schema);
   - every `$ref` resolving, and operation IDs unique, which the schema can't check.
   The document is built on every run, never committed: a snapshot would break with each WordPress release, and CI tests the latest.
-- **E2E** *(planned)*: Playwright via `wp-scripts test-playwright` on WordPress Playground, at the oldest supported versions (WordPress 7.0, PHP 8.2), with an in-site version probe. Accessibility: axe-core (WCAG 2.2 A and AA).
+- **E2E:** Playwright via `wp-scripts test-playwright` (`playwright.config.js`) on WordPress Playground (`pnpm playground`, port 9402, started by the tests), in Chrome, Firefox and Safari's engine.
+  - At the oldest supported versions, WordPress 7.0 and PHP 8.2, passed as `--wp` and `--php`: the Playground CLI ignores a blueprint's `preferredVersions` and would run the latest. A test asks the site which versions it runs and compares them with Clavis's plugin header.
+  - A helper plugin (`tests/e2e/plugin/`) adds the versions route (hidden from the index) and routes Clavis can't describe exactly.
 - **Compatibility** *(by hand)*: a wp-env with WooCommerce and other plugins with many routes. Not in CI.
 
 ### Build
@@ -328,7 +330,8 @@ No custom tables.
 - **Jobs:**
   - standards and types (phpcs, phpstan, tsc, eslint, stylelint);
   - PHP tests (single site and multisite, latest WordPress, PHP 8.2), and on single site the OpenAPI validation of core's routes;
-  - Plugin Check (`wordpress/plugin-check-action`) on the release build.
+  - Plugin Check (`wordpress/plugin-check-action`) on the release build;
+  - e2e tests in Chrome, Firefox and WebKit, only on releases, every Monday and on manual runs.
 - Lean on purpose: no extra PHP or WordPress versions in the matrix; new versions are checked by hand.
 
 ### Release
@@ -341,7 +344,7 @@ No custom tables.
 - wordpress.org holds each release about 6 hours for an automated security review.
 
 ### Local development
-Two wp-env sites, each started only while needed: the dev site (`.wp-env.json`, port 8892) and the PHPUnit site (`.wp-env.test.json`, port 8893). Mount directories, not single files: replacing a single mounted file (an editor's save) makes it vanish from the container.
+Two wp-env sites, each started only while needed: the dev site (`.wp-env.json`, port 8892) and the PHPUnit site (`.wp-env.test.json`, port 8893). The e2e tests use Playground instead (port 9402), which needs no Docker. Mount directories, not single files: replacing a single mounted file (an editor's save) makes it vanish from the container.
 
 ### Git
 - Default branch: `trunk`. Until the first release is approved on wordpress.org, work goes on `trunk`; after that, each version has its own `release/X.Y.Z` branch.
@@ -367,7 +370,9 @@ clavis/
 ├── .wp-env.json, .wp-env.test.json
 ├── includes/                    PHP, class-*.php
 ├── src/                         TypeScript
+├── playwright.config.js         E2E tests on Playground
 ├── tests/php/                   WP test suite, PHPUnit 9.6
+├── tests/e2e/                   Playwright specs, blueprint, helper plugin
 └── build/                       Generated, gitignored
 ```
 

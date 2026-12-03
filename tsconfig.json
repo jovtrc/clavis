@@ -12,5 +12,8 @@
 		"types": [],
 		"resolveJsonModule": true
 	},
-	"include": [ "src" ]
+	"include": [
+		"src",
+		"tests/e2e"
+	]
 }

@@ -1,7 +1,9 @@
 # Standards, types, build, PHP tests (single site and multisite), the OpenAPI
-# document of core's routes validated against OpenAPI 3.1, and Plugin Check on
-# the release contents. Runs on trunk, on release branches and on pull
-# requests. Changes to docs and plugin page assets alone skip CI.
+# document of core's routes validated against OpenAPI 3.1, e2e tests, and
+# Plugin Check on the release contents. Runs on trunk, on release branches and
+# on pull requests. The e2e tests run only on releases (through workflow_call),
+# every Monday and on manual runs, in Chrome, Firefox and Safari's engine.
+# Changes to docs and plugin page assets alone skip CI.
 name: CI
 
 on:
@@ -18,6 +20,8 @@ on:
       - '.wordpress-org/**'
       - 'docs/**'
       - 'LICENSE'
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
   workflow_call:
 
@@ -55,6 +59,28 @@ jobs:
         if: matrix.site == 'single'
       - run: pnpm test:php:multisite
         if: matrix.site == 'multisite'
+
+  e2e:
+    name: E2E tests (${{ matrix.browser }})
+    if: github.ref_type == 'tag' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [ chromium, firefox, webkit ]
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm test:e2e --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-artifacts-${{ matrix.browser }}
+          path: artifacts/
+          retention-days: 7
 
   plugin-check:
     name: Plugin Check

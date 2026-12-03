@@ -33,9 +33,12 @@ Run these before opening a pull request:
 composer run phpcs && composer run phpstan     # composer run phpcbf fixes formatting
 pnpm typecheck && pnpm lint:js && pnpm lint:css
 pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm validate:openapi && pnpm wp-env:test stop
+pnpm test:e2e --project=chromium              # after pnpm build; drop --project for Firefox and WebKit too
 ```
 
 The PHP tests run on their own wp-env site (port 8893), because WordPress's test suite wipes the database it runs on. `pnpm validate:openapi` builds the document of that site's routes into `dist/openapi.json` and validates it against OpenAPI 3.1.
+
+The e2e tests start WordPress Playground themselves (`pnpm playground`, port 9402, no Docker) at the oldest WordPress and PHP Clavis supports, with Clavis and a helper plugin from `tests/e2e/plugin/`. Install the browsers once with `pnpm exec playwright install`. Failures leave traces and screenshots in `artifacts/`.
 
 ## Code
 
