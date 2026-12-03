@@ -35,7 +35,7 @@ jobs:
       group: wordpress-org
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download the release zip
         env:
           GH_TOKEN: ${{ github.token }}
