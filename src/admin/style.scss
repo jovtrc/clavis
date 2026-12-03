@@ -1,0 +1,213 @@
+// The docs screen, on top of the admin styles, components and DataViews.
+
+@import "@wordpress/dataviews/build-style/style.css";
+
+$gray-text: #50575e;
+
+.clavis-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.clavis-counts {
+	color: $gray-text;
+}
+
+.clavis-method {
+	display: inline-block;
+	min-width: 4.5em;
+	padding: 0 6px;
+	border-radius: 2px;
+	background: #f0f0f1;
+	color: #2c3338;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 20px;
+	text-align: center;
+
+	&--get {
+		background: #f0f6fc;
+		color: #0a4b78;
+	}
+
+	&--post {
+		background: #edfaef;
+		color: #005c12;
+	}
+
+	&--put,
+	&--patch {
+		background: #fcf9e8;
+		color: #614200;
+	}
+
+	&--delete {
+		background: #fcf0f1;
+		color: #8a2424;
+	}
+}
+
+.clavis-operation {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+
+	code {
+		padding: 0;
+		background: none;
+		font-size: 13px;
+		text-decoration: underline;
+	}
+}
+
+.clavis-list-page .dataviews-title-field--clickable {
+	text-decoration: none;
+}
+
+.clavis-list-page .dataviews-wrapper {
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.clavis-missing {
+	margin-top: 24px;
+}
+
+.clavis-back {
+	margin-block: 8px;
+}
+
+.clavis-operation-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	font-size: 1.3em;
+
+	code {
+		padding: 0;
+		background: none;
+		font-size: inherit;
+		word-break: break-all;
+	}
+
+	.clavis-method {
+		font-size: 13px;
+		line-height: 24px;
+	}
+}
+
+.clavis-summary {
+	font-size: 14px;
+}
+
+.clavis-facts {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 4px 16px;
+	margin: 16px 0;
+
+	div {
+		display: contents;
+	}
+
+	dt {
+		font-weight: 600;
+	}
+
+	dd {
+		margin: 0;
+		word-break: break-all;
+	}
+}
+
+.clavis-section {
+	margin-block-start: 32px;
+}
+
+.clavis-fields {
+
+	th,
+	td {
+		vertical-align: top;
+	}
+
+	p {
+		margin: 0 0 4px;
+	}
+}
+
+.clavis-fields__name {
+	width: 30%;
+
+	code {
+		padding: 0;
+		background: none;
+		overflow-wrap: anywhere;
+	}
+}
+
+.clavis-flag {
+	margin-inline-start: 6px;
+	color: $gray-text;
+	font-size: 12px;
+	font-weight: 400;
+}
+
+.clavis-detail {
+	color: $gray-text;
+	font-size: 12px;
+}
+
+.clavis-list {
+	list-style: disc;
+	padding-inline-start: 20px;
+}
+
+.clavis-choices > li {
+	margin-bottom: 16px;
+}
+
+.clavis-body + .clavis-body {
+	margin-top: 16px;
+}
+
+.clavis-responses {
+	background: #fff;
+}
+
+.clavis-problems ul {
+	list-style: disc;
+	padding-inline-start: 20px;
+}
+
+.clavis-spinner {
+	margin: 16px 0;
+}
+
+.clavis-settings {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+
+	fieldset {
+		margin: 0;
+	}
+}
+
+.clavis-settings__namespaces {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 8px 16px;
+	max-height: 240px;
+	margin-top: 8px;
+	overflow: auto;
+}
+
+.clavis-settings__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}

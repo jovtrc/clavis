@@ -50,19 +50,23 @@ final class Screen {
 	}
 
 	/**
-	 * Enqueues the docs app with the dependencies and version from its build.
+	 * Enqueues the docs app and its styles, with the dependencies and version from its build.
 	 */
 	public function enqueue(): void {
 		$asset = require plugin_dir_path( CLAVIS_FILE ) . 'build/admin.asset.php';
 
 		wp_enqueue_script( self::HANDLE, plugins_url( 'build/admin.js', CLAVIS_FILE ), $asset['dependencies'], $asset['version'], true );
 		wp_set_script_translations( self::HANDLE, 'clavis' );
+		wp_enqueue_style( self::HANDLE, plugins_url( 'build/style-admin.css', CLAVIS_FILE ), array( 'wp-components' ), $asset['version'] );
 	}
 
 	/**
-	 * Prints the app's mount point.
+	 * Prints the app's mount point, with whether the user may change the settings.
 	 */
 	public function render(): void {
-		echo '<div id="clavis-admin" class="wrap"></div>';
+		printf(
+			'<div id="clavis-admin" class="wrap" data-can-manage-settings="%s"></div>',
+			current_user_can( 'manage_options' ) ? '1' : '0'
+		);
 	}
 }

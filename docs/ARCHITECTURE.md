@@ -175,6 +175,7 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | Route data | `get_data_for_routes( 'help' )` 20–72 ms, +13 MB, peak 43 MB |
 | `Route_Source` (2026-12-01, 921 routes) | 35–180 ms with schemas not yet built, 20–26 ms once built (as fast as core's index), +14 MB |
 | `GET clavis/v1/openapi` (2026-12-02, 1,748 operations) | 0.54 s built, 0.26 s from the copy; document 3.6 MB, index 730 KB, `wc/v3` 557 KB |
+| Docs screen (2026-12-02, 1,766 operations in 39 namespaces) | list 2.0 s with the copy (9 s on the first build after activation, Docker without opcache); search 0.4 s with its debounce; an operation's namespace 0.3–0.7 s, then 60 ms to render `wc/v3/products/{id}` (117 fields); back to the list 40 ms |
 | Response schemas | 65% of routes (core and WooCommerce 83–98%; several plugins 0%) |
 | Typed args | 98% |
 | Optional path segments | 0 |
@@ -200,7 +201,7 @@ WordPress 7.1.5 with WooCommerce, Yoast SEO, Contact Form 7, Elementor, Polylang
 | `Clavis\Access\Capability` | `includes/access/class-capability.php` | `clavis_view_docs`: who may see the docs, the document and the exports |
 | `Clavis\Setup\Installer` | `includes/setup/class-installer.php` | Gives administrators the capability whenever the stored version differs (activation, network sites, upgrades) |
 | `Clavis\Setup\Uninstaller` | `includes/setup/class-uninstaller.php` | On delete, removes the capability, settings, cached documents and version, on every site |
-| `Clavis\Admin\Screen` | `includes/admin/class-screen.php` | Tools → API Docs (`tools.php?page=clavis`); enqueues the app from `build/admin.asset.php` |
+| `Clavis\Admin\Screen` | `includes/admin/class-screen.php` | Tools → API Docs (`tools.php?page=clavis`); enqueues the app and its styles from `build/admin.asset.php`, and tells it whether the user may change the settings (`manage_options`) |
 | `Clavis\Spec\Route_Source` | `includes/spec/class-route-source.php` | The routes as the index has them, with what each handler shows (§2.1) |
 | `Clavis\Spec\Index_Request` | `includes/spec/class-index-request.php` | Requests to Clavis register routes as the index does (§2.1) |
 | `Clavis\Spec\Source_Locator` | `includes/spec/class-source-locator.php` | The core, plugin or theme a callback's code comes from (§2.1) |
@@ -255,7 +256,7 @@ No custom tables.
   - `operations`: method, path, route, namespace, operation ID, summary, source, open, error, and the names of its parameters and body fields for search;
   - `problems` from `Document_Builder`, each with its namespace.
 - `Spec_Generator` builds the document in the request of the user it's for (§2.1); `Spec_Cache` keeps it (§2.4); `Document_Views` narrows and indexes it.
-- **Settings** go through core's `wp/v2/settings`, which asks for `manage_options`: seeing the docs isn't enough to change what they hide. `clavis_settings` is registered with a schema (three lists of strings, no other keys; core also takes a list as text separated by commas), a sanitize callback (trimmed strings without tags or surrounding slashes, no duplicates or empty ones) and autoload off through `wp_default_autoload_value`. Saving it clears the cached documents (§2.4).
+- **Settings** go through core's `wp/v2/settings`, which asks for `manage_options`: seeing the docs isn't enough to change what they hide. The docs screen edits them in its Settings dialog, shown only to people with `manage_options`. `clavis_settings` is registered with a schema (three lists of strings, no other keys; core also takes a list as text separated by commas), a sanitize callback (trimmed strings without tags or surrounding slashes, no duplicates or empty ones) and autoload off through `wp_default_autoload_value`. Saving it clears the cached documents (§2.4).
 
 ## 5. Security rules
 
@@ -277,18 +278,26 @@ No custom tables.
 ### Stack
 - **Build:** TypeScript everywhere. `@wordpress/scripts` builds it (Babel strips types), so `tsc` runs as its own step (`pnpm typecheck`).
 - **Dependencies:**
-  - `@wordpress/*` dev dependencies are for types and bundling; at runtime the app uses WordPress's own scripts;
+  - `@wordpress/*` dev dependencies are for types and bundling; at runtime the app uses WordPress's own scripts. They're pinned to the versions WordPress 7.0 shipped (each package's `wp-7.0` dist-tag), so the app uses nothing the oldest supported WordPress lacks;
   - React 18 via `@wordpress/element`; nothing that React 19 removed;
   - `@wordpress/components` is never bundled;
-  - DataViews is bundled (no core handle), at the minimum version WordPress 7.2 asks for.
-- **Data:** `@wordpress/api-fetch` with its root URL (never a hard-coded `/wp-json`, so plain permalinks work). React state and context; a `@wordpress/data` store only if the UI needs shared state.
-- **Routing:** `?page=clavis&route=…&method=…` with `history.pushState`; `popstate` reopens the operation for back and forward.
+  - DataViews has no core script, so it's bundled, at the version WordPress 7.0 shipped (12.0.1), from `@wordpress/dataviews/wp`: the build its readme gives plugins, with its own copy of the components it uses. The plain build would unlock the private APIs of WordPress's components, which differ between versions. The cost is size: `admin.js` is 1.9 MiB minified, against 267 KiB with the plain build. Its styles come in through `style.scss`, because the package marks no side effects and a JS import of its CSS would be dropped.
+- **Data:** `@wordpress/api-fetch` with its root URL (never a hard-coded `/wp-json`, so plain permalinks work). React state; no `@wordpress/data` store.
 - **UI:**
-  - `@wordpress/components`, `@wordpress/icons` and the admin color scheme (`--wp-admin-theme-color`);
+  - `@wordpress/components`, `@wordpress/icons`, DataViews, core's admin markup (`.wrap`, `wp-heading-inline`, `widefat` tables) and the admin color scheme;
   - no Tailwind or other CSS framework.
+
+### The docs screen
+- **Loading:** the light index first (`?view=index`), then each namespace's document the first time one of its operations opens, kept for the page load. Saving the settings drops them and loads the index again.
+- **List** (`routes-list.tsx`): a DataViews table of every operation, 50 to a page. Search covers the method and path, the summary, and the names of parameters and body fields; filters cover namespace, method and source. Each row links to its operation's URL. Routes whose regex has no OpenAPI path have no operations, so a closed panel under the table lists them with the reason.
+- **Operation** (`operation-view.tsx`): method and path, summary, namespace, source, route regex and operation ID; the route's problems in words (`problems.ts`); authorization (open, or the security schemes); path and query parameters; the request body; and each response in a panel, successes open. Schemas show as tables of fields (`schema.ts`, `schema-view.tsx`): references resolved, nested fields under dotted names (`title.raw`, `tags[]`) four levels deep, with the type, flags, description, allowed values, default, bounds, pattern and contexts. Lists, maps and alternatives (`oneOf`, `anyOf`) say so above their fields.
+- **Routing** (`location.ts`): `?page=clavis&route=<OpenAPI path>&method=<method>` with `history.pushState`; `popstate` reopens the operation, so back and forward work. A link opens an operation, never anything else. The tab's title names the operation.
+- **Focus:** opening an operation moves focus to its heading (not on the first page load); going back, by the screen's link or the browser's, moves it to that operation's link in the list.
+- **Settings** (`settings-modal.tsx`): a dialog with a checkbox per namespace (hidden ones included) and the allowed and denied patterns one per line, saved through `wp/v2/settings`.
 
 ### Modules
 - `src/admin/` — the docs screen app.
+- `src/types/` — module declarations for stylesheets.
 
 ## 7. Build & tooling
 
@@ -318,6 +327,8 @@ No custom tables.
 - **E2E:** Playwright via `wp-scripts test-playwright` (`playwright.config.js`) on WordPress Playground (`pnpm playground`, port 9402, started by the tests), in Chrome, Firefox and Safari's engine.
   - At the oldest supported versions, WordPress 7.0 and PHP 8.2, passed as `--wp` and `--php`: the Playground CLI ignores a blueprint's `preferredVersions` and would run the latest. A test asks the site which versions it runs and compares them with Clavis's plugin header.
   - A helper plugin (`tests/e2e/plugin/`) adds the versions route (hidden from the index) and routes Clavis can't describe exactly.
+  - `tests/e2e/docs.spec.ts`: search, filters, each operation on its URL with back and forward, the keyboard, a link to an operation, problems, and the settings.
+  - `tests/e2e/accessibility.spec.ts`: axe-core (WCAG 2.2 A and AA) on the list, an operation, an operation with problems and the settings dialog; serious and critical problems fail.
 - **Compatibility** *(by hand)*: a wp-env with WooCommerce and other plugins with many routes. Not in CI.
 
 ### Build
@@ -388,5 +399,5 @@ clavis/
 | Large sites (900+ routes) are slow | Med | Med | Compressed cache per audience; per-namespace loading in the UI |
 | Core lazy-loads routes (Trac #63946) | Med | Med | Route collection behind one adapter; tests that fail if routes go missing |
 | React 19 lands in core | Med | Low | WordPress's React only; nothing React 19 removed |
-| Pre-1.0 packages (DataViews) change | Med | Low | Minimum versions from core's guidance; used in one place |
+| Pre-1.0 packages (DataViews) change | Med | Low | Pinned to WordPress 7.0's version, from its self-contained `/wp` build; used in one place |
 | wp.org review rejects a behaviour | Low | High | Private by default; Plugin Check in CI; explained at submission |
