@@ -35,7 +35,12 @@ export function operationIn( url: string ): OperationKey | null {
  * @param key Operation.
  */
 export function urlOf( key: OperationKey | null ): string {
-	const list = removeQueryArgs( window.location.href, 'route', 'method' );
+	const list = removeQueryArgs(
+		window.location.href,
+		'route',
+		'method',
+		'try'
+	);
 
 	return key
 		? addQueryArgs( list, { route: key.path, method: key.method } )

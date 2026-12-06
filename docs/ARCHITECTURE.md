@@ -294,6 +294,13 @@ No custom tables.
 - **Routing** (`location.ts`): `?page=clavis&route=<OpenAPI path>&method=<method>` with `history.pushState`; `popstate` reopens the operation, so back and forward work. A link opens an operation, never anything else. The tab's title names the operation.
 - **Focus:** opening an operation moves focus to its heading (not on the first page load); going back, by the screen's link or the browser's, moves it to that operation's link in the list.
 - **Settings** (`settings-modal.tsx`): a dialog with a checkbox per namespace (hidden ones included) and the allowed and denied patterns one per line, saved through `wp/v2/settings`.
+- **Try it** (`try-it/`), the operation's second tab:
+  - **Form** (`try-it.tsx`, `parameter-field.tsx`): who it goes as, path and query parameters (a choice for booleans and allowed values, a JSON object for `deepObject`, text for the rest), the body (JSON, or a file for `multipart/form-data`) and headers.
+  - **Request** (`request.ts`): path parameters encoded, except the slashes of those marked `x-wp-allow-slash`; lists joined with commas and objects as `name[key]=value`, as WordPress reads them; on the document's server URL, which must be this page's origin. As the signed-in user it goes through `apiFetch`, which adds the cookie, the REST nonce and `_locale=user` (put in the URL up front, so the confirmation shows it), and sends PUT, PATCH and DELETE as POST with `X-HTTP-Method-Override`, which WordPress reads as the method. As a logged-out visitor it's a plain `fetch` with `credentials: 'omit'` and no nonce.
+  - **Confirmation:** POST, PUT, PATCH and DELETE open a dialog with the method, the full URL, the headers (the cookie and nonce named, not shown) and the body; nothing is sent until it's confirmed.
+  - **Links:** `&try=<JSON>` fills the form (who it goes as, parameters, headers, body) and opens the tab; it never sends. "Copy a link with these values" makes one.
+  - **Response** (`response-view.tsx`, `json-tree.tsx`): status, time and size, announced to screen readers; WordPress's error code and message; pagination from `X-WP-Total` and `X-WP-TotalPages`; the body as a tree with search (matching values listed by path), as a table for lists of objects (naming fields first), raw, and the headers.
+  - **History** (`history.ts`): each operation's last ten responses, in memory for the page load; nothing is stored in the browser or on the site.
 
 ### Modules
 - `src/admin/` — the docs screen app.
@@ -329,7 +336,8 @@ No custom tables.
   - The blueprint turns off automatic updates and external HTTP requests (`AUTOMATIC_UPDATER_DISABLED`, `WP_HTTP_BLOCK_EXTERNAL`): a background update put the site in maintenance mode mid-run.
   - A helper plugin (`tests/e2e/plugin/`) adds the versions route (hidden from the index) and routes Clavis can't describe exactly.
   - `tests/e2e/docs.spec.ts`: search, filters, each operation on its URL with back and forward, the keyboard, a link to an operation, problems, and the settings.
-  - `tests/e2e/accessibility.spec.ts`: axe-core (WCAG 2.2 A and AA) on the list, an operation, an operation with problems and the settings dialog; serious and critical problems fail.
+  - `tests/e2e/try-it.spec.ts`: a read as the user with pagination and a table, a read as a visitor (401), a write that waits for its confirmation, a link that fills the form and sends nothing, and a path parameter that keeps its slashes.
+  - `tests/e2e/accessibility.spec.ts`: axe-core (WCAG 2.2 A and AA) on the list, an operation, an operation with problems, the settings dialog, Try it with a response, and the confirmation; serious and critical problems fail.
 - **Compatibility** *(by hand)*: a wp-env with WooCommerce and other plugins with many routes. Not in CI.
 
 ### Build

@@ -95,4 +95,27 @@ test.describe( 'Accessibility', () => {
 
 		await expectAccessible( page, [ '.components-modal__frame' ] );
 	} );
+
+	test( 'Try it with a response', async ( { admin, page } ) => {
+		await openDocs( admin, 'GET', '/wp/v2/types' );
+		await page.getByRole( 'tab', { name: 'Try it' } ).click();
+		await page.getByRole( 'button', { name: 'Send GET' } ).click();
+		await expect( page.locator( '.clavis-status' ) ).toContainText( '200' );
+
+		await expectAccessible( page, [ '#clavis-admin' ] );
+
+		await page.getByRole( 'tab', { name: 'Raw' } ).click();
+		await expectAccessible( page, [ '#clavis-admin' ] );
+	} );
+
+	test( 'the confirmation before a write', async ( { admin, page } ) => {
+		await openDocs( admin, 'POST', '/wp/v2/posts' );
+		await page.getByRole( 'tab', { name: 'Try it' } ).click();
+		await page.getByRole( 'button', { name: 'Send POST' } ).click();
+		await expect(
+			page.getByRole( 'dialog', { name: 'Send this request?' } )
+		).toBeVisible();
+
+		await expectAccessible( page, [ '.components-modal__frame' ] );
+	} );
 } );

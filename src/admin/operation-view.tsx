@@ -8,10 +8,12 @@ import {
 	Panel,
 	PanelBody,
 	Spinner,
+	TabPanel,
 } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { arrowLeft } from '@wordpress/icons';
+import { getQueryArg } from '@wordpress/url';
 import type { MouseEvent, ReactNode } from 'react';
 
 import { errorMessage, fetchNamespace } from './api';
@@ -22,6 +24,8 @@ import { problemMessage } from './problems';
 import { sourceName } from './routes-list';
 import { details, resolve, typeLabel } from './schema';
 import SchemaView, { Description } from './schema-view';
+import { valuesFrom } from './try-it/request';
+import TryIt from './try-it/try-it';
 import type {
 	DocsIndex,
 	Header,
@@ -488,49 +492,82 @@ function Details( {
 	const body =
 		operation.requestBody &&
 		resolve< RequestBody >( document, operation.requestBody );
+	const parameters = parametersOf( document, entry.path, operation );
+	const linked = valuesFrom( getQueryArg( window.location.href, 'try' ) );
 
 	return (
-		<>
-			<Section
-				id="clavis-authorization"
-				title={ __( 'Authorization', 'clavis' ) }
-			>
-				<Authorization document={ document } operation={ operation } />
-			</Section>
-			<Section
-				id="clavis-parameters"
-				title={ __( 'Parameters', 'clavis' ) }
-			>
-				<Parameters
-					document={ document }
-					parameters={ parametersOf(
-						document,
-						entry.path,
-						operation
-					) }
-				/>
-			</Section>
-			{ body && (
-				<Section
-					id="clavis-request-body"
-					title={ __( 'Request body', 'clavis' ) }
-				>
-					{ body.required && <p>{ __( 'Required.', 'clavis' ) }</p> }
-					<Body
-						document={ document }
-						content={ body.content }
-						caption={ __( 'Request body', 'clavis' ) }
-						empty={ __( 'Not described.', 'clavis' ) }
-					/>
-				</Section>
-			) }
-			<Section
-				id="clavis-responses"
-				title={ __( 'Responses', 'clavis' ) }
-			>
-				<Responses document={ document } operation={ operation } />
-			</Section>
-		</>
+		<TabPanel
+			key={ `${ entry.method } ${ entry.path }` }
+			className="clavis-tabs"
+			initialTabName={ linked ? 'try' : 'docs' }
+			tabs={ [
+				{ name: 'docs', title: __( 'Docs', 'clavis' ) },
+				{ name: 'try', title: __( 'Try it', 'clavis' ) },
+			] }
+		>
+			{ ( tab ) =>
+				tab.name === 'try' ? (
+					<div className="clavis-tabs__panel">
+						<TryIt
+							document={ document }
+							operationKey={ {
+								path: entry.path,
+								method: entry.method,
+							} }
+							parameters={ parameters }
+							body={ body?.content }
+							initialValues={ linked }
+						/>
+					</div>
+				) : (
+					<div className="clavis-tabs__panel">
+						<Section
+							id="clavis-authorization"
+							title={ __( 'Authorization', 'clavis' ) }
+						>
+							<Authorization
+								document={ document }
+								operation={ operation }
+							/>
+						</Section>
+						<Section
+							id="clavis-parameters"
+							title={ __( 'Parameters', 'clavis' ) }
+						>
+							<Parameters
+								document={ document }
+								parameters={ parameters }
+							/>
+						</Section>
+						{ body && (
+							<Section
+								id="clavis-request-body"
+								title={ __( 'Request body', 'clavis' ) }
+							>
+								{ body.required && (
+									<p>{ __( 'Required.', 'clavis' ) }</p>
+								) }
+								<Body
+									document={ document }
+									content={ body.content }
+									caption={ __( 'Request body', 'clavis' ) }
+									empty={ __( 'Not described.', 'clavis' ) }
+								/>
+							</Section>
+						) }
+						<Section
+							id="clavis-responses"
+							title={ __( 'Responses', 'clavis' ) }
+						>
+							<Responses
+								document={ document }
+								operation={ operation }
+							/>
+						</Section>
+					</div>
+				)
+			}
+		</TabPanel>
 	);
 }
 

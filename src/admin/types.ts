@@ -168,6 +168,7 @@ export type PathItem = { parameters?: ( Parameter | Reference )[] } & Record<
 export interface OpenApiDocument {
 	openapi: string;
 	info: { title: string; version: string; description?: string };
+	servers?: { url: string }[];
 	security?: Record< string, string[] >[];
 	paths: Record< string, PathItem >;
 	components?: Record< string, Record< string, unknown > >;
