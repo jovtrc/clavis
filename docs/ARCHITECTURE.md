@@ -326,6 +326,7 @@ No custom tables.
   The document is built on every run, never committed: a snapshot would break with each WordPress release, and CI tests the latest.
 - **E2E:** Playwright via `wp-scripts test-playwright` (`playwright.config.js`) on WordPress Playground (`pnpm playground`, port 9402, started by the tests), in Chrome, Firefox and Safari's engine.
   - At the oldest supported versions, WordPress 7.0 and PHP 8.2, passed as `--wp` and `--php`: the Playground CLI ignores a blueprint's `preferredVersions` and would run the latest. A test asks the site which versions it runs and compares them with Clavis's plugin header.
+  - The blueprint turns off automatic updates and external HTTP requests (`AUTOMATIC_UPDATER_DISABLED`, `WP_HTTP_BLOCK_EXTERNAL`): a background update put the site in maintenance mode mid-run.
   - A helper plugin (`tests/e2e/plugin/`) adds the versions route (hidden from the index) and routes Clavis can't describe exactly.
   - `tests/e2e/docs.spec.ts`: search, filters, each operation on its URL with back and forward, the keyboard, a link to an operation, problems, and the settings.
   - `tests/e2e/accessibility.spec.ts`: axe-core (WCAG 2.2 A and AA) on the list, an operation, an operation with problems and the settings dialog; serious and critical problems fail.

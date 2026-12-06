@@ -6,6 +6,13 @@
 	},
 	"steps": [
 		{
+			"step": "defineWpConfigConsts",
+			"consts": {
+				"AUTOMATIC_UPDATER_DISABLED": true,
+				"WP_HTTP_BLOCK_EXTERNAL": true
+			}
+		},
+		{
 			"step": "activatePlugin",
 			"pluginPath": "clavis/clavis.php"
 		},
