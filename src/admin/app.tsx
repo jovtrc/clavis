@@ -19,6 +19,7 @@ import { urlOf, useOperationLocation } from './location';
 import MissingRoutes from './missing-routes';
 import OperationView from './operation-view';
 import RoutesList, { DEFAULT_VIEW } from './routes-list';
+import ExportModal from './export/export-modal';
 import SettingsModal from './settings-modal';
 import type { DocsIndex } from './types';
 
@@ -101,6 +102,7 @@ export default function App( {
 	const [ operation, go ] = useOperationLocation();
 	const [ view, setView ] = useState< View >( DEFAULT_VIEW );
 	const [ isEditing, setIsEditing ] = useState( false );
+	const [ isExporting, setIsExporting ] = useState( false );
 	const [ saved, setSaved ] = useState( false );
 	const initial = useRef( operation );
 	const previous = useRef( operation );
@@ -134,6 +136,13 @@ export default function App( {
 				<h1 className="wp-heading-inline">
 					{ __( 'API Docs', 'clavis' ) }
 				</h1>
+				<Button
+					variant="secondary"
+					size="compact"
+					onClick={ () => setIsExporting( true ) }
+				>
+					{ __( 'Export', 'clavis' ) }
+				</Button>
 				{ canManageSettings && (
 					<Button
 						variant="secondary"
@@ -184,6 +193,21 @@ export default function App( {
 					/>
 					{ index && <MissingRoutes index={ index } /> }
 				</div>
+			) }
+			{ isExporting && (
+				<ExportModal
+					namespaces={ ( index?.namespaces ?? [] ).map(
+						( { name } ) => name
+					) }
+					initial={
+						index?.operations.find(
+							( item ) =>
+								item.path === operation?.path &&
+								item.method === operation?.method
+						)?.namespace ?? ''
+					}
+					onClose={ () => setIsExporting( false ) }
+				/>
 			) }
 			{ isEditing && (
 				<SettingsModal

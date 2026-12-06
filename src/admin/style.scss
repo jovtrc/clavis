@@ -243,12 +243,15 @@ $gray-text: #50575e;
 	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 	gap: 16px 24px;
 	margin-top: 8px;
+}
 
-	.components-base-control__label {
-		font-family: Consolas, Monaco, monospace;
-		font-size: 13px;
-		text-transform: none;
-	}
+// Parameter names keep their case, over the components' uppercase labels,
+// whose styles repeat their class three times.
+.clavis-try .clavis-try__fields label,
+.clavis-try .clavis-try__fields label.components-input-control__label {
+	font-family: Consolas, Monaco, monospace;
+	font-size: 13px;
+	text-transform: none;
 }
 
 .clavis-try__actions {

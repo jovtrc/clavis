@@ -46,6 +46,15 @@ export function fetchNamespace( name: string ): Promise< OpenApiDocument > {
 }
 
 /**
+ * The whole document, or one namespace's.
+ *
+ * @param name Namespace, or nothing for every route.
+ */
+export function fetchDocument( name?: string ): Promise< OpenApiDocument > {
+	return name ? fetchNamespace( name ) : apiFetch( { path: OPENAPI } );
+}
+
+/**
  * Forgets the namespaces' documents, after the settings change them.
  */
 export function forgetDocuments(): void {

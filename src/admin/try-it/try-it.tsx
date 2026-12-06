@@ -13,10 +13,11 @@ import {
 	TextareaControl,
 } from '@wordpress/components';
 import { useCopyToClipboard } from '@wordpress/compose';
-import { useState } from '@wordpress/element';
+import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
+import { toCurl } from '../export/curl';
 import { urlOf } from '../location';
 import type { OperationKey } from '../location';
 import type { Content, OpenApiDocument, Parameter } from '../types';
@@ -239,8 +240,38 @@ export default function TryIt( {
 	const [ copied, setCopied ] = useState( false );
 	const link = `${ urlOf( operationKey ) }&try=${ encodeURIComponent( linkValues( values ) ) }`;
 	const copyRef = useCopyToClipboard( link, () => setCopied( true ) );
+	const [ copiedCurl, setCopiedCurl ] = useState( false );
+	const curlText = useRef( '' );
+	const curl = () => {
+		setError( null );
+
+		try {
+			curlText.current = toCurl(
+				prepare( {
+					document,
+					path: operationKey.path,
+					method,
+					parameters,
+					values: { ...values, as: 'visitor' },
+					file,
+				} ),
+				values.as === 'user'
+			);
+		} catch ( failure ) {
+			curlText.current = '';
+			setError(
+				failure instanceof Error ? failure.message : String( failure )
+			);
+		}
+
+		return curlText.current;
+	};
+	const curlRef = useCopyToClipboard( curl, () =>
+		setCopiedCurl( curlText.current !== '' )
+	);
 	const update = ( changes: Partial< FormValues > ) => {
 		setCopied( false );
+		setCopiedCurl( false );
 		setValues( { ...values, ...changes } );
 	};
 
@@ -382,15 +413,27 @@ export default function TryIt( {
 							? __( 'Link copied', 'clavis' )
 							: __( 'Copy a link with these values', 'clavis' ) }
 					</Button>
+					<Button
+						variant="tertiary"
+						ref={ curlRef }
+						__next40pxDefaultSize
+					>
+						{ copiedCurl
+							? __( 'cURL copied', 'clavis' )
+							: __( 'Copy as cURL', 'clavis' ) }
+					</Button>
 				</div>
-				{ WRITES.includes( method ) && (
-					<p className="description">
-						{ __(
-							'You’ll see the exact request and confirm it before it’s sent.',
-							'clavis'
-						) }
-					</p>
-				) }
+				<p className="description">
+					{ WRITES.includes( method )
+						? __(
+								'You’ll see the exact request and confirm it before it’s sent. The cURL command signs in with placeholders for a username and an Application Password.',
+								'clavis'
+							)
+						: __(
+								'The cURL command signs in with placeholders for a username and an Application Password.',
+								'clavis'
+							) }
+				</p>
 			</form>
 			{ pending && (
 				<Confirmation

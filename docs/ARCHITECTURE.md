@@ -301,6 +301,9 @@ No custom tables.
   - **Links:** `&try=<JSON>` fills the form (who it goes as, parameters, headers, body) and opens the tab; it never sends. "Copy a link with these values" makes one.
   - **Response** (`response-view.tsx`, `json-tree.tsx`): status, time and size, announced to screen readers; WordPress's error code and message; pagination from `X-WP-Total` and `X-WP-TotalPages`; the body as a tree with search (matching values listed by path), as a table for lists of objects (naming fields first), raw, and the headers.
   - **History** (`history.ts`): each operation's last ten responses, in memory for the page load; nothing is stored in the browser or on the site.
+  - **cURL** (`export/curl.ts`): "Copy as cURL" turns the form into a command, built as for a visitor (so no `_locale=user`). Requests that go as the user sign in with `-u 'USERNAME:APPLICATION_PASSWORD'`; the cookie and nonce never appear.
+- **Export** (`export/export-modal.tsx`), a dialog for everyone who sees the docs: every namespace or one, as the OpenAPI document or a Postman collection, downloaded with `@wordpress/blob`. Both come from the signed-in user's document (`GET clavis/v1/openapi`, whole or `?namespace=`).
+  - **Postman** (`export/postman.ts`): Collection v2.1, built in the browser. A folder per namespace and a request per operation, named by its summary; path parameters as Postman path variables (`:id`); query parameters listed, off unless required; JSON bodies start with their required fields, uploads as `formdata` with `file`. HTTP Basic from the `username` and `applicationPassword` variables, which start empty, and `baseUrl` set to the REST URL; open routes use no auth. On sites with plain permalinks the route goes in `rest_route`, with `{{name}}` variables for its parameters.
 
 ### Modules
 - `src/admin/` — the docs screen app.
@@ -337,7 +340,8 @@ No custom tables.
   - A helper plugin (`tests/e2e/plugin/`) adds the versions route (hidden from the index) and routes Clavis can't describe exactly.
   - `tests/e2e/docs.spec.ts`: search, filters, each operation on its URL with back and forward, the keyboard, a link to an operation, problems, and the settings.
   - `tests/e2e/try-it.spec.ts`: a read as the user with pagination and a table, a read as a visitor (401), a write that waits for its confirmation, a link that fills the form and sends nothing, and a path parameter that keeps its slashes.
-  - `tests/e2e/accessibility.spec.ts`: axe-core (WCAG 2.2 A and AA) on the list, an operation, an operation with problems, the settings dialog, Try it with a response, and the confirmation; serious and critical problems fail.
+  - `tests/e2e/exports.spec.ts`: the OpenAPI document of one namespace and of every route, the Postman collection (variables, Basic auth placeholders, path variables), and cURL with placeholders, as the user and as a visitor; none holds the page's nonce or a cookie.
+  - `tests/e2e/accessibility.spec.ts`: axe-core (WCAG 2.2 A and AA) on the list, an operation, an operation with problems, the settings dialog, the export dialog, Try it with a response, and the confirmation; serious and critical problems fail.
 - **Compatibility** *(by hand)*: a wp-env with WooCommerce and other plugins with many routes. Not in CI.
 
 ### Build

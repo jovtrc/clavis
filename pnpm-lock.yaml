@@ -133,6 +133,9 @@ importers:
       '@wordpress/api-fetch':
         specifier: 7.40.1
         version: 7.40.1
+      '@wordpress/blob':
+        specifier: 4.40.1
+        version: 4.40.1
       '@wordpress/components':
         specifier: 32.2.1
         version: 32.2.1(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.7(@types/react@18.3.32))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
@@ -2464,6 +2467,10 @@ packages:
 
   '@wordpress/base-styles@6.20.0':
     resolution: {integrity: sha512-Dsug4Zxz2xOFtK6CGThKYXwCqC9Yztw2STKQzwztrX4yW+o6iDbzkxpcwdDhsaVJs0Jt9A4LmJpZPh+pUozzLA==}
+    engines: {node: '>=18.12.0', npm: '>=8.19.2'}
+
+  '@wordpress/blob@4.40.1':
+    resolution: {integrity: sha512-iQ6unF06h6lByRNM5WwMLOgeN8+7cGn8Kd3S32t5pmpwyOwRU6ZQ0GYLDA4YZTbVylc3uf8CTJXhClTAFd9cHA==}
     engines: {node: '>=18.12.0', npm: '>=8.19.2'}
 
   '@wordpress/browserslist-config@7.2.0':
@@ -9795,6 +9802,8 @@ snapshots:
       - supports-color
 
   '@wordpress/base-styles@6.20.0': {}
+
+  '@wordpress/blob@4.40.1': {}
 
   '@wordpress/browserslist-config@7.2.0': {}
 

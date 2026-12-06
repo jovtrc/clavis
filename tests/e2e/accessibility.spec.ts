@@ -96,6 +96,18 @@ test.describe( 'Accessibility', () => {
 		await expectAccessible( page, [ '.components-modal__frame' ] );
 	} );
 
+	test( 'the export dialog', async ( { admin, page } ) => {
+		await openDocs( admin );
+		await page
+			.getByRole( 'button', { name: 'Export', exact: true } )
+			.click();
+		await expect(
+			page.getByRole( 'dialog', { name: 'Export' } )
+		).toBeVisible();
+
+		await expectAccessible( page, [ '.components-modal__frame' ] );
+	} );
+
 	test( 'Try it with a response', async ( { admin, page } ) => {
 		await openDocs( admin, 'GET', '/wp/v2/types' );
 		await page.getByRole( 'tab', { name: 'Try it' } ).click();
