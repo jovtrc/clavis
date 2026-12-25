@@ -188,9 +188,9 @@ function ParameterGroup( {
 
 	return (
 		<fieldset className="clavis-try__group">
-			<legend className="components-base-control__label">
+			<BaseControl.VisualLabel as="legend">
 				{ legend }
-			</legend>
+			</BaseControl.VisualLabel>
 			<div className="clavis-try__fields">
 				{ parameters.map( ( parameter ) => (
 					<ParameterField

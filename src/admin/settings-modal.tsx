@@ -4,6 +4,7 @@
  * options see it.
  */
 import {
+	BaseControl,
 	Button,
 	CheckboxControl,
 	Modal,
@@ -94,9 +95,9 @@ function SettingsForm( {
 				</Notice>
 			) }
 			<fieldset>
-				<legend className="components-base-control__label">
+				<BaseControl.VisualLabel as="legend">
 					{ __( 'Namespaces', 'clavis' ) }
-				</legend>
+				</BaseControl.VisualLabel>
 				<p className="description">
 					{ __(
 						'Unchecked namespaces are left out of the docs.',
