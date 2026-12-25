@@ -88,6 +88,7 @@ export default function ExportModal( {
 					</Notice>
 				) }
 				<SelectControl
+					id="clavis-export-routes"
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
 					label={ __( 'Routes', 'clavis' ) }

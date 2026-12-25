@@ -2,21 +2,15 @@
  * One operation's page: what it does, where it comes from, how to sign in, its
  * parameters, request body and responses, and what couldn't be described.
  */
-import {
-	Button,
-	Notice,
-	Panel,
-	PanelBody,
-	Spinner,
-	TabPanel,
-} from '@wordpress/components';
+import { Button, Notice, Panel, TabPanel } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { arrowLeft } from '@wordpress/icons';
+import { arrowLeft, chevronDown, chevronUp } from '@wordpress/icons';
 import { getQueryArg } from '@wordpress/url';
 import type { MouseEvent, ReactNode } from 'react';
 
 import { errorMessage, fetchNamespace } from './api';
+import Loading from './loading';
 import MethodBadge from './method-badge';
 import { urlOf } from './location';
 import type { OperationKey } from './location';
@@ -148,6 +142,7 @@ function Problems( {
 		<Notice
 			status="warning"
 			isDismissible={ false }
+			spokenMessage={ null }
 			className="clavis-problems"
 		>
 			<p>
@@ -377,6 +372,46 @@ function Body( {
 }
 
 /**
+ * A response that opens and closes under its heading. Core's `PanelBody` always
+ * has a level 2 heading, which would come after the section's level 3.
+ *
+ * @param props             Props.
+ * @param props.title       Status code and description.
+ * @param props.initialOpen Whether it starts open.
+ * @param props.children    Content.
+ */
+function ResponsePanel( {
+	title,
+	initialOpen,
+	children,
+}: {
+	title: string;
+	initialOpen: boolean;
+	children: ReactNode;
+} ) {
+	const [ isOpen, setIsOpen ] = useState( initialOpen );
+
+	return (
+		<div className="clavis-response">
+			<h4 className="clavis-response__title">
+				<Button
+					__next40pxDefaultSize
+					aria-expanded={ isOpen }
+					icon={ isOpen ? chevronUp : chevronDown }
+					iconPosition="right"
+					onClick={ () => setIsOpen( ! isOpen ) }
+				>
+					{ title }
+				</Button>
+			</h4>
+			{ isOpen && (
+				<div className="clavis-response__content">{ children }</div>
+			) }
+		</div>
+	);
+}
+
+/**
  * Each response, the successful ones open.
  *
  * @param props           Props.
@@ -403,7 +438,7 @@ function Responses( {
 					);
 
 					return (
-						<PanelBody
+						<ResponsePanel
 							key={ status }
 							title={ `${ status } ${ response.description }` }
 							initialOpen={ status.startsWith( '2' ) }
@@ -419,7 +454,7 @@ function Responses( {
 							/>
 							{ headers.length > 0 && (
 								<>
-									<h4>{ __( 'Headers', 'clavis' ) }</h4>
+									<h5>{ __( 'Headers', 'clavis' ) }</h5>
 									<ul className="clavis-list">
 										{ headers.map( ( [ name, header ] ) => (
 											<li key={ name }>
@@ -435,7 +470,7 @@ function Responses( {
 									</ul>
 								</>
 							) }
-						</PanelBody>
+						</ResponsePanel>
 					);
 				}
 			) }
@@ -606,7 +641,7 @@ function NamespaceDetails( { entry }: { entry: IndexOperation } ) {
 	}
 
 	if ( ! state.document ) {
-		return <Spinner className="clavis-spinner" />;
+		return <Loading />;
 	}
 
 	return <Details document={ state.document } entry={ entry } />;

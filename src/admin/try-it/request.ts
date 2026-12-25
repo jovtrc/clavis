@@ -43,6 +43,7 @@ export interface PreparedRequest {
  */
 export interface Result {
 	request: PreparedRequest;
+	time: string;
 	status: number;
 	statusText: string;
 	ms: number;
@@ -430,6 +431,7 @@ export async function send( request: PreparedRequest ): Promise< Result > {
 
 	return {
 		request,
+		time: new Date().toLocaleTimeString(),
 		status: response.status,
 		statusText: response.statusText,
 		ms: Math.round( window.performance.now() - start ),

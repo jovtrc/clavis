@@ -8,7 +8,6 @@ import {
 	CheckboxControl,
 	Modal,
 	Notice,
-	Spinner,
 	TextareaControl,
 } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
@@ -17,6 +16,7 @@ import type { FormEvent } from 'react';
 
 import { errorMessage, fetchSettings, saveSettings } from './api';
 import type { Settings } from './api';
+import Loading from './loading';
 
 /**
  * A list as text, one item per line.
@@ -211,7 +211,7 @@ export default function SettingsModal( {
 					{ error }
 				</Notice>
 			) }
-			{ ! settings && ! error && <Spinner /> }
+			{ ! settings && ! error && <Loading /> }
 			{ settings && (
 				<SettingsForm
 					settings={ settings }

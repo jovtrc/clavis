@@ -3,10 +3,12 @@
  * names, filtered by namespace, method and source, and paged. Each links to
  * its own page.
  */
+import { speak } from '@wordpress/a11y';
+import { useDebounce } from '@wordpress/compose';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import type { Field, View } from '@wordpress/dataviews/wp';
-import { useMemo } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { useCallback, useMemo } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import type { MouseEvent } from 'react';
 
 import MethodBadge from './method-badge';
@@ -147,6 +149,19 @@ function useFields( index: DocsIndex | null ): Field< IndexOperation >[] {
 }
 
 /**
+ * What screen readers are told after a search or a filter.
+ *
+ * @param count How many operations match.
+ */
+function foundMessage( count: number ): string {
+	return sprintf(
+		/* translators: %d: a number of operations. */
+		_n( '%d operation found.', '%d operations found.', count, 'clavis' ),
+		count
+	);
+}
+
+/**
  * Renders the list of operations.
  *
  * @param props              Props.
@@ -170,17 +185,34 @@ export default function RoutesList( {
 	onOpen: ( key: OperationKey ) => void;
 } ) {
 	const fields = useFields( index );
-	const { data, paginationInfo } = useMemo(
-		() => filterSortAndPaginate( index?.operations ?? [], view, fields ),
-		[ index, view, fields ]
+	const announce = useDebounce( speak, 500 );
+	const show = useCallback(
+		( shown: View ) =>
+			filterSortAndPaginate( index?.operations ?? [], shown, fields ),
+		[ index, fields ]
 	);
+	const { data, paginationInfo } = useMemo(
+		() => show( view ),
+		[ show, view ]
+	);
+
+	const changeView = ( next: View ) => {
+		onChangeView( next );
+
+		if (
+			index &&
+			( next.search !== view.search || next.filters !== view.filters )
+		) {
+			announce( foundMessage( show( next ).paginationInfo.totalItems ) );
+		}
+	};
 
 	return (
 		<DataViews< IndexOperation >
 			data={ data }
 			fields={ fields }
 			view={ view }
-			onChangeView={ onChangeView }
+			onChangeView={ changeView }
 			paginationInfo={ paginationInfo }
 			isLoading={ isLoading }
 			getItemId={ ( item ) => `${ item.method } ${ item.path }` }

@@ -3,7 +3,7 @@
  * operation, and each operation opens on its own URL with its namespace's
  * document. People who may manage options also get the settings.
  */
-import { Button, Notice, Spinner } from '@wordpress/components';
+import { Button, Notice } from '@wordpress/components';
 import type { View } from '@wordpress/dataviews/wp';
 import {
 	useCallback,
@@ -15,6 +15,7 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { errorMessage, fetchIndex, forgetDocuments } from './api';
+import Loading from './loading';
 import { urlOf, useOperationLocation } from './location';
 import MissingRoutes from './missing-routes';
 import OperationView from './operation-view';
@@ -106,6 +107,7 @@ export default function App( {
 	const [ saved, setSaved ] = useState( false );
 	const initial = useRef( operation );
 	const previous = useRef( operation );
+	const heading = useRef< HTMLHeadingElement >( null );
 	const list = useRef< HTMLDivElement >( null );
 
 	useLayoutEffect( () => {
@@ -117,11 +119,22 @@ export default function App( {
 		}
 
 		const href = urlOf( left );
+		const link = [ ...list.current.querySelectorAll( 'a' ) ].find(
+			( anchor ) => anchor.getAttribute( 'href' ) === href
+		);
 
-		[ ...list.current.querySelectorAll( 'a' ) ]
-			.find( ( anchor ) => anchor.getAttribute( 'href' ) === href )
-			?.focus();
+		( link ?? heading.current )?.focus();
 	}, [ operation ] );
+
+	const retry = () => {
+		heading.current?.focus();
+		load();
+	};
+
+	const dismissSaved = () => {
+		heading.current?.focus();
+		setSaved( false );
+	};
 
 	const onSaved = () => {
 		setIsEditing( false );
@@ -133,7 +146,11 @@ export default function App( {
 	return (
 		<>
 			<div className="clavis-header">
-				<h1 className="wp-heading-inline">
+				<h1
+					ref={ heading }
+					tabIndex={ -1 }
+					className="wp-heading-inline"
+				>
 					{ __( 'API Docs', 'clavis' ) }
 				</h1>
 				<Button
@@ -155,7 +172,7 @@ export default function App( {
 			</div>
 			<hr className="wp-header-end" />
 			{ saved && (
-				<Notice status="success" onRemove={ () => setSaved( false ) }>
+				<Notice status="success" onRemove={ dismissSaved }>
 					{ __( 'Settings saved.', 'clavis' ) }
 				</Notice>
 			) }
@@ -164,15 +181,13 @@ export default function App( {
 					status="error"
 					isDismissible={ false }
 					actions={ [
-						{ label: __( 'Try again', 'clavis' ), onClick: load },
+						{ label: __( 'Try again', 'clavis' ), onClick: retry },
 					] }
 				>
 					{ error }
 				</Notice>
 			) }
-			{ operation && ! index && ! error && (
-				<Spinner className="clavis-spinner" />
-			) }
+			{ operation && ! index && ! error && <Loading /> }
 			{ operation && index && (
 				<OperationView
 					index={ index }

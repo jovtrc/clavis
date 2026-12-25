@@ -55,9 +55,10 @@ function Confirmation( {
 		<Modal
 			title={ __( 'Send this request?', 'clavis' ) }
 			onRequestClose={ onCancel }
+			aria={ { describedby: 'clavis-confirmation' } }
 			size="medium"
 		>
-			<p>
+			<p id="clavis-confirmation">
 				{ request.as === 'user'
 					? __(
 							'It goes as you, and can change or delete data on this site.',
@@ -71,6 +72,7 @@ function Confirmation( {
 			<pre
 				className="clavis-raw"
 				tabIndex={ 0 }
+				role="region"
 				aria-label={ __( 'The request', 'clavis' ) }
 			>
 				{ describe( request ) }
@@ -239,7 +241,10 @@ export default function TryIt( {
 	const [ results, setResults ] = useState( () => remembered( key ) );
 	const [ copied, setCopied ] = useState( false );
 	const link = `${ urlOf( operationKey ) }&try=${ encodeURIComponent( linkValues( values ) ) }`;
-	const copyRef = useCopyToClipboard( link, () => setCopied( true ) );
+	const copyRef = useCopyToClipboard( link, () => {
+		setCopied( true );
+		speak( __( 'Link copied', 'clavis' ) );
+	} );
 	const [ copiedCurl, setCopiedCurl ] = useState( false );
 	const curlText = useRef( '' );
 	const curl = () => {
@@ -266,9 +271,12 @@ export default function TryIt( {
 
 		return curlText.current;
 	};
-	const curlRef = useCopyToClipboard( curl, () =>
-		setCopiedCurl( curlText.current !== '' )
-	);
+	const curlRef = useCopyToClipboard( curl, () => {
+		setCopiedCurl( curlText.current !== '' );
+		if ( curlText.current !== '' ) {
+			speak( __( 'cURL copied', 'clavis' ) );
+		}
+	} );
 	const update = ( changes: Partial< FormValues > ) => {
 		setCopied( false );
 		setCopiedCurl( false );

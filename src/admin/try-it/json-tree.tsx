@@ -173,31 +173,30 @@ export default function JsonTree( { value }: { value: unknown } ) {
 				value={ search }
 				onChange={ setSearch }
 			/>
+			<p className="clavis-detail" role="status">
+				{ term &&
+					sprintf(
+						/* translators: %d: a number of values. */
+						_n(
+							'%d match',
+							'%d matches',
+							matches.length,
+							'clavis'
+						),
+						matches.length
+					) }
+			</p>
 			{ term ? (
-				<>
-					<p className="clavis-detail" role="status">
-						{ sprintf(
-							/* translators: %d: a number of values. */
-							_n(
-								'%d match',
-								'%d matches',
-								matches.length,
-								'clavis'
-							),
-							matches.length
-						) }
-					</p>
-					<ul className="clavis-json__matches">
-						{ matches.slice( 0, MATCH_LIMIT ).map( ( leaf ) => (
-							<li key={ leaf.path }>
-								<span className="clavis-json__key">
-									{ leaf.path || '—' }:
-								</span>{ ' ' }
-								<Scalar value={ leaf.value } />
-							</li>
-						) ) }
-					</ul>
-				</>
+				<ul className="clavis-json__matches">
+					{ matches.slice( 0, MATCH_LIMIT ).map( ( leaf ) => (
+						<li key={ leaf.path }>
+							<span className="clavis-json__key">
+								{ leaf.path || '—' }:
+							</span>{ ' ' }
+							<Scalar value={ leaf.value } />
+						</li>
+					) ) }
+				</ul>
 			) : (
 				<div className="clavis-json__tree">
 					<Node

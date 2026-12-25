@@ -166,6 +166,7 @@ function Raw( { result }: { result: Result } ) {
 		<pre
 			className="clavis-raw"
 			tabIndex={ 0 }
+			role="region"
 			aria-label={ __( 'Response body', 'clavis' ) }
 		>
 			{ result.json === undefined
@@ -321,7 +322,7 @@ export default function ResponseView( { results }: { results: Result[] } ) {
 					value={ String( selected ) }
 					options={ results.map( ( item, index ) => ( {
 						value: String( index ),
-						label: `${ item.request.method } ${ item.status } · ${
+						label: `${ item.time } · ${ item.request.method } ${ item.status } · ${
 							item.request.as === 'user'
 								? __( 'as you', 'clavis' )
 								: __( 'as a visitor', 'clavis' )
